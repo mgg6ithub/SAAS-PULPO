@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 import '../forms.dart';
 import '../informes.dart';
 import '../plataforma_io.dart' if (dart.library.js_interop) '../plataforma_web.dart';
+import '../shell.dart' show AsaBarra;
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -345,9 +346,14 @@ class _VisorPdfState extends State<VisorPdf> {
   /// Panel de la derecha; sin él, el PDF ocupa toda la pantalla.
   bool panel = true;
 
-  /// 0 = al ancho del visor, 1 = página entera, null = zoom puesto a mano ([zoom]).
+  /// 0 = tamaño real (100 %, de serie), 1 = al ancho del visor, 2 = página entera, null = zoom puesto a mano ([zoom]).
   int? ajuste = 0;
   int ultimoAjuste = 0;
+
+  /// Ancho del panel de la derecha: se cambia arrastrando su borde (raya morada, como la barra lateral).
+  final _anchoPanel = ValueNotifier(440.0);
+  bool _arrastrando = false;
+  double _x0 = 0, _ancho0 = 0;
   double zoom = 1;
   int _version = 0;
   static const _dpi = 144.0, _relleno = 24.0, _hueco = 16.0, _zoomMin = .25, _zoomMax = 4.0;
@@ -383,6 +389,7 @@ class _VisorPdfState extends State<VisorPdf> {
     _lado.dispose();
     _actual.dispose();
     _porcentaje.dispose();
+    _anchoPanel.dispose();
     super.dispose();
   }
 
@@ -446,14 +453,18 @@ class _VisorPdfState extends State<VisorPdf> {
 
   /// Escala de la vista previa: ajustada al ancho o a la página entera del visor, o la que se haya puesto a mano.
   double get _escala {
+    if (ajuste == 0) return 1;
     if (tamanos.isEmpty || _visor.isEmpty || ajuste == null) return zoom;
     final t = tamanos.first;
-    final e = ajuste == 0 ? (_visor.width - 2 * _relleno) / t.width : (_visor.height - 2 * _relleno) / t.height;
+    final e = ajuste == 1 ? (_visor.width - 2 * _relleno) / t.width : (_visor.height - 2 * _relleno) / t.height;
     return e.clamp(_zoomMin, _zoomMax);
   }
 
-  void _zoom(double factor) => setState(() {
-    zoom = (_escala * factor).clamp(_zoomMin, _zoomMax);
+  /// Acerca o aleja de 10 en 10 % (desde un ajuste raro, al múltiplo de 10 siguiente: 95 → 100 o 90).
+  void _zoom(int paso) => setState(() {
+    final p = (_escala * 100).round();
+    final n = paso > 0 ? (p ~/ 10 + 1) * 10 : ((p + 9) ~/ 10 - 1) * 10;
+    zoom = (n / 100).clamp(_zoomMin, _zoomMax);
     ajuste = null;
   });
 
@@ -561,7 +572,7 @@ class _VisorPdfState extends State<VisorPdf> {
         children: [
           BotonAccion(
             'Página anterior',
-            icono: Icons.keyboard_arrow_up_rounded,
+            icono: Icons.chevron_left_rounded,
             soloIcono: true,
             onPressed: () => _irPagina(_actual.value - 1),
           ),
@@ -578,12 +589,12 @@ class _VisorPdfState extends State<VisorPdf> {
           ),
           BotonAccion(
             'Página siguiente',
-            icono: Icons.keyboard_arrow_down_rounded,
+            icono: Icons.chevron_right_rounded,
             soloIcono: true,
             onPressed: () => _irPagina(_actual.value + 1),
           ),
           const Spacer(),
-          BotonAccion('Alejar (Ctrl −)', icono: Icons.remove_rounded, soloIcono: true, onPressed: () => _zoom(1 / 1.2)),
+          BotonAccion('Alejar (Ctrl −)', icono: Icons.remove_rounded, soloIcono: true, onPressed: () => _zoom(-1)),
           SizedBox(
             width: 64,
             child: ValueListenableBuilder(
@@ -591,13 +602,13 @@ class _VisorPdfState extends State<VisorPdf> {
               builder: (_, p, _) => Text('$p %', textAlign: TextAlign.center, style: cifras),
             ),
           ),
-          BotonAccion('Acercar (Ctrl +)', icono: Icons.add_rounded, soloIcono: true, onPressed: () => _zoom(1.2)),
+          BotonAccion('Acercar (Ctrl +)', icono: Icons.add_rounded, soloIcono: true, onPressed: () => _zoom(1)),
           const SizedBox(width: 8),
           SizedBox(
-            width: 180,
+            width: 250,
             child: Pestanas(
               compactas: true,
-              opciones: const ['Ancho', 'Página'],
+              opciones: const ['100 %', 'Ancho', 'Página'],
               seleccion: ajuste ?? ultimoAjuste,
               onChanged: _ajustar,
             ),
@@ -613,7 +624,10 @@ class _VisorPdfState extends State<VisorPdf> {
       children: [
         _herramientas(),
         Expanded(
-          child: LayoutBuilder(
+          // La barra de desplazamiento, separada del borde.
+          child: ScrollbarTheme(
+            data: ScrollbarTheme.of(context).copyWith(crossAxisMargin: 6, mainAxisMargin: 6),
+            child: LayoutBuilder(
             builder: (context, c) {
               _visor = c.biggest;
               if (paginas.isEmpty) {
@@ -666,6 +680,7 @@ class _VisorPdfState extends State<VisorPdf> {
               );
             },
           ),
+          ),
         ),
       ],
     ),
@@ -684,9 +699,9 @@ class _VisorPdfState extends State<VisorPdf> {
       child: CallbackShortcuts(
         bindings: {
           for (final control in [true, false]) ...{
-            SingleActivator(LogicalKeyboardKey.equal, control: control, meta: !control): () => _zoom(1.2),
-            SingleActivator(LogicalKeyboardKey.add, control: control, meta: !control): () => _zoom(1.2),
-            SingleActivator(LogicalKeyboardKey.minus, control: control, meta: !control): () => _zoom(1 / 1.2),
+            SingleActivator(LogicalKeyboardKey.equal, control: control, meta: !control): () => _zoom(1),
+            SingleActivator(LogicalKeyboardKey.add, control: control, meta: !control): () => _zoom(1),
+            SingleActivator(LogicalKeyboardKey.minus, control: control, meta: !control): () => _zoom(-1),
             SingleActivator(LogicalKeyboardKey.digit0, control: control, meta: !control): () => _ajustar(0),
             SingleActivator(LogicalKeyboardKey.keyP, control: control, meta: !control): _imprimir,
           },
@@ -713,27 +728,54 @@ class _VisorPdfState extends State<VisorPdf> {
                 child: form == null
                     ? _vistaPrevia()
                     : ancho
-                    ? Row(
-                        children: [
-                          Expanded(child: _vistaPrevia()),
-                          // El panel se desliza hacia fuera en pantalla grande.
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutCubic,
-                            width: panel ? 440 : 0,
-                            foregroundDecoration: BoxDecoration(
-                              border: Border(left: BorderSide(color: P.borde)),
-                            ),
-                            child: ClipRect(
-                              child: OverflowBox(
-                                alignment: Alignment.centerLeft,
-                                minWidth: 440,
-                                maxWidth: 440,
-                                child: form,
+                    ? ValueListenableBuilder(
+                        valueListenable: _anchoPanel,
+                        builder: (context, w, _) => Row(
+                          children: [
+                            Expanded(child: _vistaPrevia()),
+                            // El panel se desliza hacia fuera en pantalla grande; su borde se arrastra.
+                            AnimatedContainer(
+                              duration: _arrastrando ? Duration.zero : const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
+                              width: panel ? w : 0,
+                              foregroundDecoration: BoxDecoration(
+                                border: Border(left: BorderSide(color: P.borde)),
+                              ),
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: ClipRect(
+                                      child: OverflowBox(
+                                        alignment: Alignment.centerLeft,
+                                        minWidth: w,
+                                        maxWidth: w,
+                                        child: form,
+                                      ),
+                                    ),
+                                  ),
+                                  if (panel)
+                                    Positioned(
+                                      top: 0,
+                                      bottom: 0,
+                                      left: 0,
+                                      width: 10,
+                                      child: AsaBarra(
+                                        derecha: true,
+                                        onInicio: (x) {
+                                          _arrastrando = true;
+                                          _x0 = x;
+                                          _ancho0 = w;
+                                        },
+                                        onMover: (x) =>
+                                            _anchoPanel.value = (_ancho0 - (x - _x0)).clamp(340.0, pantalla.width * .6),
+                                        onFin: () => _arrastrando = false,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       )
                     : Column(
                         children: [
