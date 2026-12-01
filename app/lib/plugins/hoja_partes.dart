@@ -11,6 +11,7 @@ import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'partes.dart';
+import 'preciario.dart';
 
 // ── Hoja del mes del plugin Partes de trabajo ──
 // Igual que la hoja que la empresa llevaba a mano: por cada operario, dos filas de cabecera (día de la semana y
@@ -45,10 +46,11 @@ final _conceptos = <_Concepto>[
   ('VEHICULO', '', (p) => p.vehiculo),
 ];
 
-/// Un operario en la hoja: su nombre y, por concepto, la celda de cada día y el total del mes.
+/// Un operario en la hoja: su nombre y, por concepto, la celda de cada día, el total del mes y, con preciario, el
+/// precio y el importe (total × precio).
 class BloqueOperario {
   final String nombre;
-  final List<({String concepto, String resumen, List<String> dias, String total})> filas;
+  final List<({String concepto, String resumen, List<String> dias, String total, String precio, String importe})> filas;
   const BloqueOperario(this.nombre, this.filas);
 }
 
@@ -58,7 +60,10 @@ class HojaPartes {
 
   /// Cada línea trabajada, para la segunda hoja («Partes»).
   final List<List<String>> lineas;
-  const HojaPartes(this.anio, this.mes, this.bloques, this.lineas);
+
+  /// Con preciario: columnas PRECIO e IMPORTE y, al final de cada operario, el total en euros.
+  final bool conImportes;
+  const HojaPartes(this.anio, this.mes, this.bloques, this.lineas, {this.conImportes = false});
 
   int get dias => DateTime(anio, mes + 1, 0).day;
   String get titulo => '${nombresMes[mes - 1]} $anio';
@@ -66,8 +71,15 @@ class HojaPartes {
   bool finde(int d) => DateTime(anio, mes, d).weekday >= DateTime.saturday;
 }
 
-/// La hoja, sin red: los operarios activos y cualquiera con partes ese mes, por nombre.
-HojaPartes hojaPartes(int anio, int mes, List<ParteTrabajo> partes, List<Trabajador> trabajadores) {
+/// La hoja, sin red: los operarios activos y cualquiera con partes ese mes, por nombre. Con [precio] (el del
+/// preciario: operario y fila → €), cada fila lleva su precio y su importe, y cada operario su total en euros.
+HojaPartes hojaPartes(
+  int anio,
+  int mes,
+  List<ParteTrabajo> partes,
+  List<Trabajador> trabajadores, {
+  double? Function(String trabajadorId, String fila)? precio,
+}) {
   final dias = DateTime(anio, mes + 1, 0).day;
   final porOperario = <String, Map<int, ParteTrabajo>>{};
   for (final p in partes) {
@@ -81,24 +93,43 @@ HojaPartes hojaPartes(int anio, int mes, List<ParteTrabajo> partes, List<Trabaja
 
   final bloques = [
     for (final w in operarios)
-      BloqueOperario(
-        [w.nombreCompleto.toUpperCase(), if (w.titulos.trim().isNotEmpty) w.titulos.trim().toUpperCase()].join('\n'),
-        [
+      () {
+        var euros = 0.0;
+        final filas = [
           for (final (concepto, resumen, valor) in _conceptos)
             () {
               final celdas = [
                 for (var d = 1; d <= dias; d++) porOperario[w.id]?[d] == null ? '' : valor(porOperario[w.id]![d]!),
               ];
               final total = celdas.fold(0.0, (a, x) => a + (double.tryParse(x) ?? 0));
+              final p = resumen.isEmpty ? null : precio?.call(w.id, concepto);
+              if (p != null) euros += total * p;
               return (
                 concepto: concepto,
                 resumen: resumen,
                 dias: celdas,
                 total: resumen.isEmpty || total == 0 ? '' : horasTexto(total),
+                precio: p == null ? '' : p.toStringAsFixed(2),
+                importe: p == null || total == 0 ? '' : (total * p).toStringAsFixed(2),
               );
             }(),
-        ],
-      ),
+        ];
+        return BloqueOperario(
+          [w.nombreCompleto.toUpperCase(), if (w.titulos.trim().isNotEmpty) w.titulos.trim().toUpperCase()].join('\n'),
+          [
+            ...filas,
+            if (precio != null)
+              (
+                concepto: 'TOTAL €',
+                resumen: '',
+                dias: List.filled(dias, ''),
+                total: '',
+                precio: '',
+                importe: euros.toStringAsFixed(2),
+              ),
+          ],
+        );
+      }(),
   ];
 
   final lineas = <List<String>>[
@@ -118,7 +149,7 @@ HojaPartes hojaPartes(int anio, int mes, List<ParteTrabajo> partes, List<Trabaja
             p.observaciones,
           ],
   ];
-  return HojaPartes(anio, mes, bloques, lineas);
+  return HojaPartes(anio, mes, bloques, lineas, conImportes: precio != null);
 }
 
 // ── Colores de la hoja (los mismos en la vista previa y en el Excel) ──
@@ -157,7 +188,10 @@ String _celda(int fila, int col, String x, int estilo) {
 }
 
 String _hojaMes(HojaPartes h) {
-  final dias = h.dias, cTotal = dias + 2, cResumen = dias + 3;
+  final dias = h.dias, cTotal = dias + 2, cResumen = dias + 3, cPrecio = dias + 4, cImporte = dias + 5;
+  // Con preciario, detrás del total: PRECIO e IMPORTE.
+  String importes(int f, String precio, String importe, int estilo) =>
+      h.conImportes ? '${_celda(f, cPrecio, precio, estilo)}${_celda(f, cImporte, importe, estilo)}' : '';
   final filas = StringBuffer(), uniones = <String>[];
   var f = 0;
   for (final (n, b) in h.bloques.indexed) {
@@ -167,13 +201,15 @@ String _hojaMes(HojaPartes h) {
     for (var d = 1; d <= dias; d++) {
       filas.write(_celda(f, d + 1, h.diaSemana(d), h.finde(d) ? _xFindeCabecera : _xCabecera));
     }
-    filas.write('${_celda(f, cTotal, '', _xCabecera)}${_celda(f, cResumen, 'TOTAL', _xCabecera)}</row>');
+    filas.write('${_celda(f, cTotal, '', _xCabecera)}${_celda(f, cResumen, 'TOTAL', _xCabecera)}');
+    filas.write('${importes(f, 'PRECIO €', 'IMPORTE €', _xCabecera)}</row>');
     f++;
     filas.write('<row r="${f + 1}">${_celda(f, 0, '', _xCabecera)}${_celda(f, 1, '', _xCabecera)}');
     for (var d = 1; d <= dias; d++) {
       filas.write(_celda(f, d + 1, '$d', h.finde(d) ? _xFindeCabecera : _xCabecera));
     }
-    filas.write('${_celda(f, cTotal, '', _xCabecera)}${_celda(f, cResumen, '', _xCabecera)}</row>');
+    filas.write('${_celda(f, cTotal, '', _xCabecera)}${_celda(f, cResumen, '', _xCabecera)}');
+    filas.write('${importes(f, '', '', _xCabecera)}</row>');
     uniones.add('A${f}:A${f + 1}');
     f++;
     final primera = f;
@@ -185,7 +221,8 @@ String _hojaMes(HojaPartes h) {
         filas.write(_celda(f, d + 1, v, v == 'DES' ? _xDescanso : (h.finde(d) ? _xFinde : _xNormal)));
       }
       filas.write(_celda(f, cTotal, x.resumen, _xResumen));
-      filas.write('${_celda(f, cResumen, x.total, _xTotal)}</row>');
+      filas.write(_celda(f, cResumen, x.total, _xTotal));
+      filas.write('${importes(f, x.precio, x.importe, x.concepto == 'TOTAL €' ? _xTotal : _xResumen)}</row>');
       f++;
     }
     uniones.add('A${primera + 1}:A$f');
@@ -194,7 +231,8 @@ String _hojaMes(HojaPartes h) {
       '<col min="2" max="2" width="19" customWidth="1"/>'
       '<col min="3" max="${dias + 2}" width="6.5" customWidth="1"/>'
       '<col min="${cTotal + 1}" max="${cTotal + 1}" width="17" customWidth="1"/>'
-      '<col min="${cResumen + 1}" max="${cResumen + 1}" width="8" customWidth="1"/></cols>');
+      '<col min="${cResumen + 1}" max="${cResumen + 1}" width="8" customWidth="1"/>'
+      '${h.conImportes ? '<col min="${cPrecio + 1}" max="${cImporte + 1}" width="11" customWidth="1"/>' : ''}</cols>');
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
       '<sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane xSplit="2" topLeftCell="C1" activePane="topRight" '
@@ -349,7 +387,9 @@ class _VistaPreviaState extends State<_VistaPrevia> {
     try {
       final desde = DateTime(mes.year, mes.month), hasta = DateTime(mes.year, mes.month + 1, 0);
       final filas = await store.nube!.partesTrabajo(desde, hasta);
+      final precios = await cargarPreciario();
       if (mounted) {
+        setState(() => preciario = precios);
         setState(() => partes = [
           for (final f in filas)
             if (ParteTrabajo.fromFila(f) case final p when p.estado == EstadoParte.validado) p,
@@ -366,7 +406,18 @@ class _VistaPreviaState extends State<_VistaPrevia> {
     _cargar();
   }
 
-  HojaPartes? get _hoja => partes == null ? null : hojaPartes(mes.year, mes.month, partes!, store.trabajadores);
+  /// Preciario de la empresa: sin categorías, la hoja sale sin precios.
+  Preciario? preciario;
+
+  HojaPartes? get _hoja => partes == null
+      ? null
+      : hojaPartes(
+          mes.year,
+          mes.month,
+          partes!,
+          store.trabajadores,
+          precio: preciario == null || preciario!.categorias.isEmpty ? null : preciario!.delMes(mes.year, mes.month),
+        );
 
   Future<void> _descargar(HojaPartes? h) async {
     if (h == null || descargando) return;
@@ -509,7 +560,7 @@ class _Hoja extends StatelessWidget {
   const _Hoja(this.h);
 
   static const _alto = 20.0, _anchoNombre = 150.0, _anchoTexto = 118.0, _anchoDia = 38.0;
-  static const _anchoResumen = 104.0, _anchoTotal = 50.0;
+  static const _anchoResumen = 104.0, _anchoTotal = 50.0, _anchoEuros = 72.0;
 
   Widget _c(String x, double ancho, Color? fondo, {bool negrita = false, Alignment al = Alignment.center, double? alto}) =>
       Container(
@@ -539,6 +590,10 @@ class _Hoja extends StatelessWidget {
         for (var d = 1; d <= dias; d++) _c(dia(d), _anchoDia, h.finde(d) ? _cFindeCabecera : _cCabecera, negrita: true),
         _c('', _anchoResumen, _cCabecera),
         _c(r, _anchoTotal, _cCabecera, negrita: true),
+        if (h.conImportes) ...[
+          _c(r.isEmpty ? '' : 'PRECIO €', _anchoEuros, _cCabecera, negrita: true),
+          _c(r.isEmpty ? '' : 'IMPORTE €', _anchoEuros, _cCabecera, negrita: true),
+        ],
       ],
     );
     return Column(
@@ -565,6 +620,10 @@ class _Hoja extends StatelessWidget {
                         ),
                       _c(x.resumen, _anchoResumen, null, negrita: true, al: Alignment.centerRight),
                       _c(x.total, _anchoTotal, _cTotal, negrita: true),
+                      if (h.conImportes) ...[
+                        _c(x.precio, _anchoEuros, null, al: Alignment.centerRight),
+                        _c(x.importe, _anchoEuros, x.concepto == 'TOTAL €' ? _cTotal : null, negrita: true, al: Alignment.centerRight),
+                      ],
                     ],
                   ),
               ],

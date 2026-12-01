@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'hoja_partes.dart';
 import 'partes.dart';
+import 'preciario.dart' show abrirPreciario;
 
 /// Vista del plugin Partes de trabajo (barra lateral, debajo de la raya de los plugins): los partes que mandan los
 /// técnicos, mes a mes. Al tocar uno se abre su revisión, que pasa de uno a otro para validarlos o rechazarlos.
@@ -138,6 +139,13 @@ class _PartesPaginaState extends State<PartesPagina> {
             principal: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                BotonAccion(
+                  'Preciario',
+                  icono: Icons.euro_rounded,
+                  tooltip: 'Categorías de operario y precio de horas, dietas y pluses',
+                  onPressed: () => abrirPreciario(context),
+                ),
+                const SizedBox(width: 8),
                 BotonAccion(
                   'Excel del mes',
                   icono: Icons.table_view_outlined,
