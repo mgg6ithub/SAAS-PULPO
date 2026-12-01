@@ -285,7 +285,10 @@ class FormularioParte extends StatefulWidget {
   /// avisa con [onCambio] (quien lo revisa decide cuándo guardarlo).
   final ParteTrabajo? parte;
   final VoidCallback? onCambio;
-  const FormularioParte({super.key, this.trabajadorId, required this.dia, this.parte, this.onCambio});
+
+  /// Bloque que va primero en la revisión (estado y nota para el técnico), con el mismo margen que los demás.
+  final Widget? revision;
+  const FormularioParte({super.key, this.trabajadorId, required this.dia, this.parte, this.onCambio, this.revision});
 
   bool get incrustada => parte != null;
 
@@ -613,9 +616,10 @@ class _FormularioParteState extends State<FormularioParte> {
               clave: 'parte-${p.id}-${p.revisadoAt ?? p.cambiadoAt}',
             ),
           ),
+        ?widget.revision,
         Bloque(
           'Día',
-          primero: true,
+          primero: widget.revision == null,
           descripcion: incrustada ? null : 'Un parte por persona y día. Si ya lo rellenaste, lo cambias.',
           [
           if (_esAdmin && !incrustada) ...[

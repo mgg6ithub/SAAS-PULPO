@@ -336,41 +336,25 @@ class _RevisarPartesState extends State<_RevisarPartes> {
     if (mounted) Navigator.pop(context);
   }
 
-  Widget _panel() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 20, 24, 4),
-        child: Row(
-          children: [
-            Pill(p.estado.etiqueta, p.estado.color, punto: true),
-            const SizedBox(width: 10),
-            if (p.cambios.isNotEmpty)
-              Expanded(
-                child: Text(
-                  'Corregido: ${p.cambios.join(', ').toLowerCase()}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: P.textoSuave),
-                ),
-              ),
-          ],
+  /// Los datos del parte para corregirlos; primero, un bloque con su estado y la nota para el técnico.
+  Widget _panel() => FormularioParte(
+    key: ValueKey(p.id),
+    parte: p,
+    dia: p.fecha,
+    trabajadorId: p.trabajadorId,
+    onCambio: _repintar.pedir,
+    revision: Bloque(
+      'Revisión',
+      primero: true,
+      descripcion: p.cambios.isEmpty ? null : 'Corregido: ${p.cambios.join(', ').toLowerCase()}.',
+      [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Align(alignment: Alignment.centerLeft, child: Pill(p.estado.etiqueta, p.estado.color, punto: true)),
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-        child: campo('Nota para el técnico', nota, lineas: 2, hint: 'Obligatoria al rechazar'),
-      ),
-      Expanded(
-        child: FormularioParte(
-          key: ValueKey(p.id),
-          parte: p,
-          dia: p.fecha,
-          trabajadorId: p.trabajadorId,
-          onCambio: _repintar.pedir,
-        ),
-      ),
-    ],
+        campo('Nota para el técnico', nota, lineas: 2, hint: 'Obligatoria al rechazar'),
+      ],
+    ),
   );
 
   @override
@@ -407,5 +391,125 @@ class _RevisarPartesState extends State<_RevisarPartes> {
         onPressed: () => _decidir(EstadoParte.validado),
       ),
     ),
+  );
+}
+
+/// Portal del técnico, pestaña «Partes de trabajo» (solo con el plugin activo): todos sus partes con su estado,
+/// la nota de la oficina y qué le ha corregido. Al tocar uno se abre para verlo o corregirlo.
+class MisPartes extends StatefulWidget {
+  final Trabajador w;
+
+  /// En el móvil, las pestañas del portal (Órdenes, Incidencias…) en lugar del título.
+  final Widget? pestanas;
+  const MisPartes(this.w, {super.key, this.pestanas});
+
+  @override
+  State<MisPartes> createState() => _MisPartesState();
+}
+
+class _MisPartesState extends State<MisPartes> {
+  List<ParteTrabajo> partes = [];
+  bool cargando = true, fallo = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+    misPartes.addListener(_cargar);
+  }
+
+  @override
+  void dispose() {
+    misPartes.removeListener(_cargar);
+    super.dispose();
+  }
+
+  Future<void> _cargar() async {
+    try {
+      final filas = await store.nube!.partesTrabajo(DateTime(2000), hoy(), trabajadorId: widget.w.id);
+      if (!mounted) return;
+      setState(() {
+        partes = [for (final f in filas) ParteTrabajo.fromFila(f)]..sort((a, b) => b.fecha.compareTo(a.fecha));
+        cargando = false;
+        fallo = false;
+      });
+    } catch (e) {
+      debugPrint('Pultec: no se pudieron leer tus partes: $e');
+      if (mounted) {
+        setState(() {
+          cargando = false;
+          fallo = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _abrir([DateTime? dia]) async {
+    await abrirParte(context, trabajadorId: widget.w.id, dia: dia);
+    if (mounted) _cargar();
+  }
+
+  /// Lo que dijo o cambió la oficina, en una línea.
+  String _revision(ParteTrabajo p) => [
+    if (p.cambios.isNotEmpty) 'Corregido: ${p.cambios.join(', ').toLowerCase()}',
+    if (p.notaRevision.isNotEmpty) p.notaRevision,
+  ].join('. ');
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      BarraVista(
+        izquierda: [widget.pestanas ?? const TituloVista('Partes de trabajo')],
+        derecha: const [],
+        principal: BotonPrimario('Parte de hoy', icono: Icons.edit_note_rounded, conIcono: true, onPressed: _abrir),
+      ),
+      const SizedBox(height: huecoVista),
+      Expanded(
+        child: cargando
+            ? const Center(child: CircularProgressIndicator())
+            : fallo
+            ? Vacio(
+                icono: Icons.cloud_off_outlined,
+                titulo: 'No se han podido traer tus partes',
+                texto: 'Revisa la conexión.',
+                accion: BotonAccion('Reintentar', onPressed: _cargar),
+              )
+            : partes.isEmpty
+            ? Vacio(
+                icono: Icons.edit_note_rounded,
+                titulo: 'Aún no has mandado partes',
+                texto: 'Rellena el parte de cada día: aquí verás si la oficina lo valida o te corrige algo.',
+              )
+            : SegunTamano(
+                clave: (box) => (box.maxWidth > 980, box.maxWidth > 640),
+                builder: (context, box) {
+                  final ancho = box.maxWidth > 980, medio = box.maxWidth > 640;
+                  return Tabla(
+                    columnas: [
+                      const Col('Fecha', flex: 2, fija: true),
+                      if (ancho) const Col('Proyectos', flex: 3),
+                      if (medio) const Col('Horas', ancho: 100),
+                      const Col('Estado', ancho: 140),
+                      if (medio) const Col('Oficina', flex: 4),
+                    ],
+                    filas: partes.length,
+                    celdas: (i) {
+                      final p = partes[i];
+                      return [
+                        celdaTexto(fecha(p.fecha), negrita: true),
+                        if (ancho) celdaTexto(p.descanso ? 'Descanso' : p.proyectos, suave: true),
+                        if (medio) celdaTexto(p.descanso ? '-' : '${horasTexto(p.normales + p.extras)} h', suave: true),
+                        Align(alignment: Alignment.centerLeft, child: Pill(p.estado.etiqueta, p.estado.color, punto: true)),
+                        if (medio) celdaTexto(_revision(p), suave: true),
+                      ];
+                    },
+                    onTap: (i) => _abrir(partes[i].fecha),
+                    pie: pieTabla(partes.length, partes.length == 1 ? 'parte' : 'partes'),
+                  );
+                },
+              ),
+      ),
+    ],
   );
 }

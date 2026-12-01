@@ -28,6 +28,7 @@ import '../industrial/mantenimientos.dart';
 import '../industrial/planes.dart' show raizActivo, horasHoy;
 import '../plataforma_io.dart' if (dart.library.js_interop) '../plataforma_web.dart';
 import '../plugins/partes.dart';
+import '../plugins/partes_vista.dart' show MisPartes;
 import '../models.dart';
 import '../nube.dart';
 import '../store.dart';
@@ -226,8 +227,6 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
     onSelected: (i) {
       if (i == 0) {
         abrirPerfilTecnico(context, w);
-      } else if (i == 3) {
-        abrirParte(context, trabajadorId: w.id);
       } else if (i == 1) {
         rolTrabajador.value = null;
       } else {
@@ -237,7 +236,6 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
     opciones: [
       for (final (i, icono, texto) in [
         (0, Icons.person_outline_rounded, 'Mi perfil'),
-        if (partesActivos) (3, Icons.edit_note_rounded, 'Parte de trabajo'),
         if (_puedeAdmin) (1, Icons.swap_horiz_rounded, 'Vista de administrador'),
         (2, Icons.logout_rounded, 'Cerrar sesión'),
       ])
@@ -247,7 +245,7 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([store, informes, pluginsActivos]),
+    listenable: Listenable.merge([store, informes, pluginsActivos, misPartes]),
     builder: (context, _) {
       final w = _yo;
       final movil = esMovil(context);
@@ -360,11 +358,22 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
                             );
                           },
                         )
+                      : industrial && vista == 3 && partesActivos
+                      ? MisPartes(
+                          w,
+                          pestanas: escritorio
+                              ? null
+                              : Pestanas(
+                                  opciones: const ['Órdenes', 'Incidencias', 'Histórico', 'Partes'],
+                                  seleccion: 3,
+                                  onChanged: (n) => setState(() => vista = n),
+                                ),
+                        )
                       : industrial
                       ? _PanelTecnico(
                           w,
                           _abrir,
-                          vista: vista,
+                          vista: vista == 3 ? 0 : vista,
                           onVista: (n) => setState(() => vista = n),
                           pestanas: !escritorio,
                           maquinas: maquinas.length > 1 ? (_maquinasElegidas[w.id] ?? const {}) : const {},
@@ -433,7 +442,6 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
                     }),
                     onIncidencia: () => abrirPanel(context, AvisoIncidenciaForm(tecnicoId: w.id)),
                     onPerfil: () => abrirPerfilTecnico(context, w),
-                    onParte: partesActivos ? () => abrirParte(context, trabajadorId: w.id) : null,
                     onAdmin: _puedeAdmin ? () => rolTrabajador.value = null : null,
                     onSalir: _salir,
                   ),
@@ -563,8 +571,6 @@ class _BarraTecnico extends StatelessWidget {
   final VoidCallback onIncidencia, onPerfil, onSalir;
   final VoidCallback? onAdmin;
 
-  /// Plugin Partes de trabajo activo: rellenar el parte del día.
-  final VoidCallback? onParte;
   const _BarraTecnico({
     required this.w,
     required this.vista,
@@ -574,7 +580,6 @@ class _BarraTecnico extends StatelessWidget {
     required this.onPerfil,
     required this.onSalir,
     this.onAdmin,
-    this.onParte,
   });
 
   /// Fila de abajo (vista de administrador, cerrar sesión); plegada, solo el icono con su nombre al pasar.
@@ -626,6 +631,13 @@ class _BarraTecnico extends StatelessWidget {
       (Icons.assignment_outlined, 'Mis órdenes', cuentas[0]),
       (Icons.report_gmailerrorred_rounded, 'Incidencias', cuentas[1]),
       (Icons.history_rounded, 'Histórico', 0),
+      // Plugin Partes de trabajo: sus partes; el número, los rechazados que tiene que corregir.
+      if (partesActivos)
+        (
+          Icons.edit_note_rounded,
+          'Partes de trabajo',
+          misPartes.value.where((p) => p.estado == EstadoParte.rechazado).length,
+        ),
     ];
     // Plegada o no, con el mismo ajuste que la barra del administrador; el contenido sale del ancho real de cada
     // fotograma, así cambia a solo iconos durante la animación y no de golpe.
@@ -768,7 +780,6 @@ class _BarraTecnico extends StatelessWidget {
                       ],
                     ),
                     const Spacer(),
-                    if (onParte != null) _fila(Icons.edit_note_rounded, 'Parte de trabajo', onParte!, iconos),
                     if (onAdmin != null) _fila(Icons.swap_horiz_rounded, 'Vista de administrador', onAdmin!, iconos),
                     _fila(Icons.logout_rounded, 'Cerrar sesión', onSalir, iconos),
                     const SizedBox(height: 8),
@@ -1874,7 +1885,7 @@ class _PanelTecnicoState extends State<_PanelTecnico> {
       BarraVista(
         izquierda: [
           if (widget.pestanas)
-            Pestanas(opciones: ['Órdenes', 'Incidencias', 'Histórico'], seleccion: vista,
+            Pestanas(opciones: ['Órdenes', 'Incidencias', 'Histórico', if (partesActivos) 'Partes'], seleccion: vista,
               onChanged: (n) { estado = null; _vista(n); })
           else
             // Abajo en la fila (a ras de buscar y filtros), pegado a la tabla.
