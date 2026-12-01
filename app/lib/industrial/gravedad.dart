@@ -145,42 +145,49 @@ Widget iconoAsignacion(Tarea? ot) => Tooltip(
 );
 
 
-/// Cuánto le queda al ciclo (1 = recién hecho, 0 = toca ya o vencido) y el texto de lo que queda. Por horas, con
-/// las horas que le quedan; por días, con los días hasta su fecha sobre el «cada cuánto». Sin periodo (una orden
-/// suelta), sobre una ventana de 30 días.
+/// Ventana común de días de los anillos: igual para todas las órdenes, sea cual sea su frecuencia.
+const diasVentanaCiclo = 30;
+
+/// Color por los días que quedan, igual para todas: 0–3 rojo, 4–10 ámbar, más, verde.
+Color colorPorDias(num dias) => dias <= 3 ? P.rojo : dias <= 10 ? P.ambar : P.verde;
+
+/// Cuánto le queda (1 = 30 días o más, 0 = toca ya o vencido) y el texto de lo que queda. Por horas, con las horas
+/// que le quedan; por días, con los días hasta su fecha. Siempre sobre la misma ventana de 30 días, no sobre el
+/// «cada cuánto»: así una orden que vence mañana nunca sale en verde.
 (double, String)? cicloPlan(PlanMantenimiento p, {DateTime? fecha}) {
   if (p.cadaHoras != null && p.cadaHoras! > 0) {
     final h = horasRestantesPlan(p);
     if (h == null) return null;
     final d = proximoPlan(p);
     final texto = h <= 0 ? 'Le toca ya' : 'Quedan ${h.round()} h';
-    return ((h / p.cadaHoras!).clamp(0, 1).toDouble(), d == null ? texto : '$texto, hacia el ${fechaDe(d)}');
+    final dias = d == null ? h / 24 : diasHasta(d);
+    return ((dias / diasVentanaCiclo).clamp(0, 1).toDouble(), d == null ? texto : '$texto, hacia el ${fechaDe(d)}');
   }
   final d = fecha ?? proximoPlan(p);
   if (d == null) return null;
-  return _cicloDias(d, p.cadaDias ?? 30);
+  return _cicloDias(d);
 }
 
 /// Con la fecha exacta debajo (la lista de órdenes ya no tiene columna de fecha).
-(double, String) _cicloDias(DateTime d, int total) {
+(double, String) _cicloDias(DateTime d) {
   final quedan = diasHasta(d);
   final texto = quedan < 0
       ? 'Vencida hace ${-quedan} ${-quedan == 1 ? 'día' : 'días'}'
       : quedan == 0
       ? 'Toca hoy'
       : 'Quedan $quedan ${quedan == 1 ? 'día' : 'días'}';
-  return ((quedan / math.max(total, 1)).clamp(0, 1).toDouble(), '$texto, es el ${fechaDe(d)}');
+  return ((quedan / diasVentanaCiclo).clamp(0, 1).toDouble(), '$texto, es el ${fechaDe(d)}');
 }
 
 (double, String)? cicloOt(Tarea t) {
   if (!t.estado.abierta || t.proximo == null) return null;
   final p = t.planId == null ? null : store.planes.where((x) => x.id == t.planId).firstOrNull;
   if (p != null) return cicloPlan(p, fecha: p.cadaHoras != null ? null : t.proximo);
-  return _cicloDias(t.proximo!, 30);
+  return _cicloDias(t.proximo!);
 }
 
-/// Anillo de progreso del ciclo, de un vistazo: lleno y verde recién hecho; se vacía con los días (u horas); por
-/// debajo del 20 % pasa a ámbar y del 10 %, a rojo.
+/// Anillo de lo que queda, de un vistazo: lleno con 30 días o más; se vacía con los días (u horas); el color sale
+/// de los días que quedan ([colorPorDias]).
 class AnilloCiclo extends StatelessWidget {
   final (double, String)? ciclo;
   final double size;
@@ -191,7 +198,7 @@ class AnilloCiclo extends StatelessWidget {
     final c = ciclo;
     if (c == null) return SizedBox(width: size, height: size);
     final (f, texto) = c;
-    final color = f <= .1 ? P.rojo : f <= .2 ? P.ambar : P.verde;
+    final color = colorPorDias((f * diasVentanaCiclo).round());
     return Tooltip(
       message: texto,
       child: TweenAnimationBuilder<double>(

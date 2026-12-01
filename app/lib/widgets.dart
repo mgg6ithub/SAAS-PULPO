@@ -2737,8 +2737,9 @@ Widget pillEstado(Tarea t) {
   if (t.proximo == null) return const Pill('Sin fecha', P.gris, punto: true);
   final n = diasHasta(t.proximo!);
   if (n < 0) return const Pill('Vencido', P.rojo, punto: true);
-  if (n == 0) return Pill('Hoy', P.morado, punto: true);
-  if (n <= 7) return const Pill('Pronto', P.ambar, punto: true);
+  if (n == 0) return const Pill('Hoy', P.rojo, punto: true);
+  if (n <= 3) return const Pill('Urgente', P.rojo, punto: true);
+  if (n <= 10) return const Pill('Pronto', P.ambar, punto: true);
   return const Pill('Al día', P.verde, punto: true);
 }
 

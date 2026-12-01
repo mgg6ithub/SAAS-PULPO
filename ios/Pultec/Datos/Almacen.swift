@@ -269,12 +269,10 @@ final class Almacen {
 
     var incidenciasAbiertas: [Incidencia] { incidencias.filter { $0.estado == .abierta } }
 
-    /// Ciclo del mantenimiento: 1 = recién hecho, 0 = le toca ya.
+    /// Lo que le queda al mantenimiento sobre la ventana común de 30 días: 1 = 30 días o más, 0 = le toca ya.
     func ciclo(_ p: PlanMantenimiento) -> Double {
         guard let prox = otAbierta(de: p)?.proximo ?? p.proximo else { return 1 }
-        let total = Double(p.cadaDias ?? max(1, (p.cadaHoras ?? 24) / 12))
-        let quedan = Double(Fechas.dias(desde: Fechas.hoy, hasta: prox))
-        return min(1, max(0, quedan / max(total, 1)))
+        return Ciclo.valor(dias: Fechas.dias(desde: Fechas.hoy, hasta: prox))
     }
 
     /// Técnico con menos OT abiertas en los próximos 7 días («El más adecuado»).

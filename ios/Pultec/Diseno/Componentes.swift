@@ -217,7 +217,19 @@ struct Insignia: View {
 
 /// Anillo de progreso moderno (ciclo del mantenimiento, estado de la OT): pista suave, arco en degradado angular
 /// con punta redondeada y brillo, relleno tenue dentro y, si hace falta, un símbolo pequeño en el centro.
-/// Lleno = recién hecho; ámbar < 20 %; rojo < 10 %.
+/// Lleno = 30 días o más. Sin color propio, pinta por los días que quedan, igual para todas: 0–3 rojo, 4–10 ámbar.
+enum Ciclo {
+    static let ventanaDias = 30.0
+
+    /// Lo que queda sobre la ventana común de 30 días (no sobre la frecuencia de cada orden).
+    static func valor(dias: Int) -> Double { min(1, max(0, Double(dias) / ventanaDias)) }
+
+    static func color(valor: Double) -> Color {
+        let dias = (valor * ventanaDias).rounded()
+        return dias <= 3 ? .pRojo : dias <= 10 ? .pAmbar : .pVerde
+    }
+}
+
 struct AnilloProgreso: View {
     let valor: Double
     var color: Color? = nil
@@ -227,7 +239,7 @@ struct AnilloProgreso: View {
     @State private var mostrado = 0.0
     @State private var giro = 0.0
 
-    private var tinta: Color { color ?? (valor < 0.1 ? .pRojo : valor < 0.2 ? .pAmbar : .pVerde) }
+    private var tinta: Color { color ?? Ciclo.color(valor: valor) }
 
     var body: some View {
         let grosor = tamano * 0.15
@@ -269,7 +281,6 @@ struct AnilloCiclo: View {
 /// Estado de la OT en anillo: pendiente = cuánto queda de su ciclo; vencida = rojo con «!»; en curso = azul girando
 /// (pausa si está pausada); hecha = verde lleno con ✓; cancelada o interrumpida = rojo con ✕.
 struct CirculoEstado: View {
-    @Environment(Almacen.self) private var almacen
     let ot: OrdenTrabajo
     var tamano: CGFloat = 26
 
@@ -291,12 +302,10 @@ struct CirculoEstado: View {
         }
     }
 
-    /// Cuánto queda hasta la fecha, sobre la periodicidad de su mantenimiento (o 30 días si es suelta).
+    /// Cuánto queda hasta la fecha, sobre la ventana común de 30 días.
     private var ciclo: Double {
         guard let f = ot.proximo else { return 1 }
-        let plan = almacen.plan(ot.planId)
-        let total = Double(plan?.cadaDias ?? max(1, (plan?.cadaHoras ?? 360) / 12))
-        return min(1, max(0, Double(Fechas.dias(desde: Fechas.hoy, hasta: f)) / max(total, 1)))
+        return Ciclo.valor(dias: Fechas.dias(desde: Fechas.hoy, hasta: f))
     }
 }
 
