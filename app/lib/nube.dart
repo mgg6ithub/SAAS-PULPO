@@ -611,6 +611,44 @@ class Nube {
 
   Future<void> borrarAvisoCorreo(String id) => _db.from('avisos_correo').delete().eq('id', id);
 
+  // ── Plugins (Ajustes generales → Plugins) ──
+
+  /// Plugins activos de la empresa (los lee cualquiera de la empresa; solo el admin los cambia).
+  Future<Set<String>> pluginsActivos() async {
+    final r = await _db.from('plugins_empresa').select('plugin').eq('empresa_id', empresaId).eq('activo', true);
+    return {for (final x in r) x['plugin'] as String};
+  }
+
+  Future<void> activarPlugin(String plugin, bool activo) => _db
+      .from('plugins_empresa')
+      .upsert({'empresa_id': empresaId, 'plugin': plugin, 'activo': activo}, onConflict: 'empresa_id,plugin');
+
+  /// Partes de trabajo entre dos fechas (incluidas). El técnico solo recibe los suyos (RLS).
+  Future<List<Map<String, dynamic>>> partesTrabajo(DateTime desde, DateTime hasta, {String? trabajadorId}) async {
+    var q = _db
+        .from('partes_trabajo')
+        .select()
+        .eq('empresa_id', empresaId)
+        .gte('fecha', _diaIso(desde))
+        .lte('fecha', _diaIso(hasta));
+    if (trabajadorId != null) q = q.eq('trabajador_id', _u(trabajadorId));
+    return List<Map<String, dynamic>>.from(await q.order('fecha'));
+  }
+
+  /// Guarda el parte de un operario y día (si ya había uno ese día, lo sustituye).
+  Future<void> guardarParte(Map<String, dynamic> fila) => _db.from('partes_trabajo').upsert(
+    {...fila, 'empresa_id': empresaId, 'trabajador_id': _u(fila['trabajador_id'] as String)}..remove('id'),
+    onConflict: 'trabajador_id,fecha',
+  );
+
+  Future<void> borrarParte(String trabajadorId, DateTime dia) => _db
+      .from('partes_trabajo')
+      .delete()
+      .eq('trabajador_id', _u(trabajadorId))
+      .eq('fecha', _diaIso(dia));
+
+  static String _diaIso(DateTime d) => d.toIso8601String().substring(0, 10);
+
   // ── Plan y pago (Stripe) ──
   // El plan es de la empresa. La app solo lo lee: lo escriben las funciones con lo que diga Stripe.
 

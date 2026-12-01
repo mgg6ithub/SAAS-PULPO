@@ -27,6 +27,7 @@ import '../industrial/tipo_mantenimiento.dart';
 import '../industrial/mantenimientos.dart';
 import '../industrial/planes.dart' show raizActivo, horasHoy;
 import '../plataforma_io.dart' if (dart.library.js_interop) '../plataforma_web.dart';
+import '../plugins/partes.dart';
 import '../models.dart';
 import '../nube.dart';
 import '../store.dart';
@@ -203,6 +204,13 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
 
   void _abrir(Tarea t) => setState(() => tareaId = t.id);
 
+  @override
+  void initState() {
+    super.initState();
+    // Plugins de la empresa (p. ej. Partes de trabajo, que pone su entrada en la barra).
+    cargarPlugins();
+  }
+
   Future<void> _salir() async {
     if (store.nube != null) await Nube.cerrarSesion();
     rolTrabajador.value = null;
@@ -218,6 +226,8 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
     onSelected: (i) {
       if (i == 0) {
         abrirPerfilTecnico(context, w);
+      } else if (i == 3) {
+        abrirParte(context, trabajadorId: w.id);
       } else if (i == 1) {
         rolTrabajador.value = null;
       } else {
@@ -227,6 +237,7 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
     opciones: [
       for (final (i, icono, texto) in [
         (0, Icons.person_outline_rounded, 'Mi perfil'),
+        if (partesActivos) (3, Icons.edit_note_rounded, 'Parte de trabajo'),
         if (_puedeAdmin) (1, Icons.swap_horiz_rounded, 'Vista de administrador'),
         (2, Icons.logout_rounded, 'Cerrar sesión'),
       ])
@@ -236,7 +247,7 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([store, informes]),
+    listenable: Listenable.merge([store, informes, pluginsActivos]),
     builder: (context, _) {
       final w = _yo;
       final movil = esMovil(context);
@@ -420,6 +431,7 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
                     }),
                     onIncidencia: () => abrirPanel(context, AvisoIncidenciaForm(tecnicoId: w.id)),
                     onPerfil: () => abrirPerfilTecnico(context, w),
+                    onParte: partesActivos ? () => abrirParte(context, trabajadorId: w.id) : null,
                     onAdmin: _puedeAdmin ? () => rolTrabajador.value = null : null,
                     onSalir: _salir,
                   ),
@@ -548,6 +560,9 @@ class _BarraTecnico extends StatelessWidget {
   final ValueChanged<int> onVista;
   final VoidCallback onIncidencia, onPerfil, onSalir;
   final VoidCallback? onAdmin;
+
+  /// Plugin Partes de trabajo activo: rellenar el parte del día.
+  final VoidCallback? onParte;
   const _BarraTecnico({
     required this.w,
     required this.vista,
@@ -557,6 +572,7 @@ class _BarraTecnico extends StatelessWidget {
     required this.onPerfil,
     required this.onSalir,
     this.onAdmin,
+    this.onParte,
   });
 
   /// Fila de abajo (vista de administrador, cerrar sesión); plegada, solo el icono con su nombre al pasar.
@@ -750,6 +766,7 @@ class _BarraTecnico extends StatelessWidget {
                       ],
                     ),
                     const Spacer(),
+                    if (onParte != null) _fila(Icons.edit_note_rounded, 'Parte de trabajo', onParte!, iconos),
                     if (onAdmin != null) _fila(Icons.swap_horiz_rounded, 'Vista de administrador', onAdmin!, iconos),
                     _fila(Icons.logout_rounded, 'Cerrar sesión', onSalir, iconos),
                     const SizedBox(height: 8),

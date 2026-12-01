@@ -10,6 +10,8 @@ import 'cuenta.dart';
 import 'importar_exportar.dart';
 import 'tipos_competencias.dart';
 import '../marca.dart';
+import '../plugins/hoja_partes.dart';
+import '../plugins/partes.dart';
 import '../plataforma_io.dart' if (dart.library.js_interop) '../plataforma_web.dart';
 
 /// Ajustes de la app: a la izquierda tu cuenta y las secciones (como la barra lateral de Pultec); a la derecha,
@@ -65,6 +67,13 @@ class _AjustesState extends State<_Ajustes> {
         'Automatizaciones',
         'Correos que salen solos: a quién avisar cuando hay una incidencia o vence una orden.',
       ),
+    if (industrial && (store.nube?.esAdmin ?? false))
+      (
+        Icons.extension_outlined,
+        P.morado,
+        'Plugins',
+        'Funciones extra para tu empresa. Actívalas cuando las necesites.',
+      ),
     (
       Icons.contrast_rounded,
       P.morado,
@@ -102,6 +111,7 @@ class _AjustesState extends State<_Ajustes> {
     ],
     'Plan' => [const _PlanEmpresa()],
     'Automatizaciones' => [const _Automatizaciones()],
+    'Plugins' => [const _Plugins()],
     'Apariencia' => [
       _Grupo(null, [
         _Fila(
@@ -819,4 +829,67 @@ class _PlanEmpresaState extends State<_PlanEmpresa> {
 String _landingConTema() {
   final u = Uri.parse(landingUrl);
   return u.replace(queryParameters: {...u.queryParameters, 'tema': ajustes.oscuro ? 'oscuro' : 'claro'}).toString();
+}
+
+/// Plugins de la empresa (solo el admin): cada uno con su interruptor y, el de partes, con lo que se hace con ellos
+/// (rellenar el de cualquier operario y descargar el mes en Excel).
+class _Plugins extends StatefulWidget {
+  const _Plugins();
+
+  @override
+  State<_Plugins> createState() => _PluginsState();
+}
+
+class _PluginsState extends State<_Plugins> {
+  final _cambiando = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    cargarPlugins();
+  }
+
+  Future<void> _activar(String id, bool activo) async {
+    setState(() => _cambiando.add(id));
+    try {
+      await activarPlugin(id, activo);
+    } catch (e) {
+      debugPrint('Pultec: no se pudo cambiar el plugin: $e');
+      if (mounted) avisoAbajo(context, 'No se ha podido cambiar. Inténtalo de nuevo.');
+    }
+    if (mounted) setState(() => _cambiando.remove(id));
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: pluginsActivos,
+    builder: (context, activos, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (id, nombre, detalle) in pluginsDisponibles)
+          _Grupo(null, [
+            _Fila(
+              titulo: nombre,
+              subtitulo: detalle,
+              child: Switch(
+                value: activos.contains(id),
+                onChanged: _cambiando.contains(id) ? null : (v) => _activar(id, v),
+              ),
+            ),
+            if (id == 'partes_trabajo' && activos.contains(id)) ...[
+              _Fila(
+                titulo: 'Rellenar un parte',
+                subtitulo: 'El de cualquier operario y día. Los técnicos lo rellenan desde su barra.',
+                child: Enlace('Abrir', onTap: () => abrirParte(context)),
+              ),
+              _Fila(
+                titulo: 'Excel del mes',
+                subtitulo: 'Vista previa de la hoja del mes y, desde ella, descargarla',
+                child: Enlace('Ver', onTap: () => abrirVistaPreviaPartes(context)),
+              ),
+            ],
+          ]),
+      ],
+    ),
+  );
 }
