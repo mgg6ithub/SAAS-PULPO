@@ -26,6 +26,7 @@ import 'industrial/incidencia.dart';
 import 'industrial/mantenimientos.dart' show dondeEs;
 import 'industrial/planes.dart' show horasRestantesPlan, proximoPlan, raizActivo;
 import 'plugins/partes.dart';
+import 'plugins/preciario.dart' show cargarNombresPluses, nombrePlus, nombresPlus;
 import 'screens/vista_previa_pdf.dart' show RevisionPdf, revisarPdf;
 
 /// Informe de un trabajo hecho por un trabajador. Con sesión vive en la tabla `informes` y sus fotos en Storage;
@@ -1043,6 +1044,7 @@ Future<void> descargarInformeIncidencia(BuildContext context, Incidencia x) asyn
 /// El parte de trabajo de un operario y día en PDF (plugin Partes de trabajo): estado de la revisión, lo trabajado
 /// línea a línea, horas, dietas, pluses, vehículo y observaciones. Es lo que la oficina ve al revisarlo.
 Future<Uint8List> partePdf(ParteTrabajo p) async {
+  if (p.pluses.any((x) => !plusesParte.containsKey(x) && !nombresPlus.containsKey(x))) await cargarNombresPluses();
   final empresa = store.nube?.nombre ?? '';
   final w = store.trabajador(p.trabajadorId);
   final doc = pw.Document(
@@ -1152,13 +1154,7 @@ Future<Uint8List> partePdf(ParteTrabajo p) async {
                         if (p.dietas.contains(d.key)) d.value,
                     ].join(', '),
                   ),
-                  _datoPdf(
-                    'Pluses',
-                    [
-                      for (final x in plusesParte.entries)
-                        if (p.pluses.contains(x.key)) x.value,
-                    ].join(', '),
-                  ),
+                  _datoPdf('Pluses', p.pluses.map(nombrePlus).join(', ')),
                   _datoPdf('Vehículo', p.vehiculo),
                 ]),
               ),

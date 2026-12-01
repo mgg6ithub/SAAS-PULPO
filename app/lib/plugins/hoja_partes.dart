@@ -28,6 +28,16 @@ const _diasSemana = ['LUN', 'MAR', 'MIER', 'JUEV', 'VIER', 'SAB', 'DOM'];
 /// Concepto de una fila: nombre en TEXTO, nombre en el resumen de la derecha (vacío = sin total) y su valor en un parte.
 typedef _Concepto = (String, String, String Function(ParteTrabajo));
 
+/// Filas de los pluses fijos de antes y su id.
+const _pluses = {
+  'Plus Carga': 'carga',
+  'Plus Cond.': 'conductor',
+  'Plus Cond. TRAILER': 'conductor_trailer',
+  'PLUS PORTUGAL': 'portugal',
+  'PLUS LAVANDERIA': 'lavanderia',
+  'P.22 DIAS FUERA': 'dias_fuera_22',
+};
+
 final _conceptos = <_Concepto>[
   ('Proyecto', '', (p) => p.descanso ? 'DES' : p.proyectos),
   ('Normal', 'Hr.N', (p) => p.descanso ? 'DES' : (p.normales == 0 ? '' : horasTexto(p.normales))),
@@ -73,12 +83,16 @@ class HojaPartes {
 
 /// La hoja, sin red: los operarios activos y cualquiera con partes ese mes, por nombre. Con [precio] (el del
 /// preciario: operario y fila → €), cada fila lleva su precio y su importe, y cada operario su total en euros.
+/// Con [plusesDe] (los pluses de la categoría de cada operario: id y nombre), una fila por cada uno, antes del
+/// vehículo; entonces los pluses fijos de antes solo salen si ese operario tiene alguno ese mes.
 HojaPartes hojaPartes(
   int anio,
   int mes,
   List<ParteTrabajo> partes,
   List<Trabajador> trabajadores, {
   double? Function(String trabajadorId, String fila)? precio,
+  List<(String, String)> Function(String trabajadorId)? plusesDe,
+  String Function(String id)? nombrePlus,
 }) {
   final dias = DateTime(anio, mes + 1, 0).day;
   final porOperario = <String, Map<int, ParteTrabajo>>{};
@@ -95,14 +109,38 @@ HojaPartes hojaPartes(
     for (final w in operarios)
       () {
         var euros = 0.0;
+        // Pluses de su categoría, más los que tenga en sus partes y ya no estén (quitados o de otra categoría).
+        final suyos = plusesDe?.call(w.id) ?? const <(String, String)>[];
+        final usados = {
+          for (final p in porOperario[w.id]?.values ?? const <ParteTrabajo>[])
+            for (final x in p.pluses)
+              if (!plusesParte.containsKey(x)) x,
+        };
+        final propios = [
+          ...suyos,
+          for (final id in usados)
+            if (!suyos.any((x) => x.$1 == id)) (id, nombrePlus?.call(id) ?? 'Plus'),
+        ];
+        final legado = {
+          for (final p in porOperario[w.id]?.values ?? const <ParteTrabajo>[]) ...p.pluses.where(plusesParte.containsKey),
+        };
+        final conceptos = <(String, String, String Function(ParteTrabajo), String)>[
+          for (final (i, (concepto, resumen, valor)) in _conceptos.indexed)
+            if (i < _conceptos.length - 1 &&
+                (propios.isEmpty || !_pluses.containsKey(concepto) || legado.contains(_pluses[concepto])))
+              (concepto, resumen, valor, concepto),
+          for (final (id, nombre) in propios)
+            (nombre.toUpperCase(), nombre.toUpperCase(), (ParteTrabajo p) => p.pluses.contains(id) ? '1' : '', 'plus:$id'),
+          (_conceptos.last.$1, _conceptos.last.$2, _conceptos.last.$3, _conceptos.last.$1),
+        ];
         final filas = [
-          for (final (concepto, resumen, valor) in _conceptos)
+          for (final (concepto, resumen, valor, clave) in conceptos)
             () {
               final celdas = [
                 for (var d = 1; d <= dias; d++) porOperario[w.id]?[d] == null ? '' : valor(porOperario[w.id]![d]!),
               ];
               final total = celdas.fold(0.0, (a, x) => a + (double.tryParse(x) ?? 0));
-              final p = resumen.isEmpty ? null : precio?.call(w.id, concepto);
+              final p = resumen.isEmpty ? null : precio?.call(w.id, clave);
               if (p != null) euros += total * p;
               return (
                 concepto: concepto,
@@ -417,6 +455,8 @@ class _VistaPreviaState extends State<_VistaPrevia> {
           partes!,
           store.trabajadores,
           precio: preciario == null || preciario!.categorias.isEmpty ? null : preciario!.delMes(mes.year, mes.month),
+          plusesDe: preciario?.plusesOperario,
+          nombrePlus: nombrePlus,
         );
 
   Future<void> _descargar(HojaPartes? h) async {

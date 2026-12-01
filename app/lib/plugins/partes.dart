@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../forms.dart';
 import '../models.dart';
 import '../notificaciones.dart' show Aviso;
+import 'preciario.dart' show nombrePlus, plusesDeOperario;
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -310,12 +311,32 @@ class _FormularioParteState extends State<FormularioParte> {
   /// Normales y extras salen solas de las horas de las líneas hasta que se escriben a mano.
   bool horasAMano = false;
 
+  /// Pluses de la categoría del operario (id → nombre); null = los fijos de siempre ([plusesParte]).
+  Map<String, String>? plusesCategoria;
+  String? _plusesDe;
+
+  /// Trae los pluses de la categoría del operario (una vez por operario).
+  Future<void> _cargarPluses() async {
+    final w = operario;
+    if (w == null || w == _plusesDe) return;
+    _plusesDe = w;
+    final m = await plusesDeOperario(w);
+    if (mounted && _plusesDe == w) super.setState(() => plusesCategoria = m);
+  }
+
+  /// Los pluses que se pueden marcar, más los que ya tenga el parte aunque ya no estén en su categoría.
+  Map<String, String> _opcionesPluses(ParteTrabajo p) => {
+    ...(plusesCategoria ?? plusesParte),
+    for (final id in p.pluses) id: nombrePlus(id),
+  };
+
   bool get _esAdmin => store.nube?.esAdmin ?? false;
 
   @override
   void initState() {
     super.initState();
     if (widget.incrustada) {
+      _cargarPluses();
       _poner(widget.parte!);
       for (final c in [normales, extras, nocturnidad, vehiculo, observaciones]) {
         c.addListener(_volcar);
@@ -368,6 +389,7 @@ class _FormularioParteState extends State<FormularioParte> {
 
   /// Trae el parte de ese operario y día, si ya lo había; si no, uno nuevo.
   Future<void> _cargar() async {
+    _cargarPluses();
     final w = operario;
     setState(() {
       cargando = true;
@@ -671,7 +693,7 @@ class _FormularioParteState extends State<FormularioParte> {
           Bloque('Dietas', descripcion: 'Las comidas y la noche fuera que corresponden a este día.', [
             _opciones(dietasParte, p.dietas),
           ]),
-          Bloque('Pluses', [_opciones(plusesParte, p.pluses)]),
+          Bloque('Pluses', [_opciones(_opcionesPluses(p), p.pluses)]),
           Bloque('Vehículo y observaciones', [
             campo('Matrícula del vehículo', vehiculo, hint: '9848 NGS'),
             campo('Observaciones', observaciones, lineas: 3),
