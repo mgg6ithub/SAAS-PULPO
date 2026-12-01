@@ -21,7 +21,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="preload" as="image" href="assets/app/inicio.webp" media="(min-width: 900px)">
   <script>/* Tema: el que traiga la app (?tema=oscuro|claro, se recuerda) o el guardado; claro por defecto. */ let t = null; const q = new URLSearchParams(location.search).get("tema"); if (q === "oscuro" || q === "claro") { t = q === "oscuro" ? "dark" : "light"; try { localStorage.setItem("pultec-tema", t); } catch (e) {} const u = new URL(location.href); u.searchParams.delete("tema"); history.replaceState(null, "", u); } else { try { t = localStorage.getItem("pultec-tema"); } catch (e) {} } document.documentElement.dataset.theme = t || "light"; if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("intro");</script>
-  <link rel="stylesheet" href="styles.css?v=14">
+  <link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
   <!-- Entrada: el pulpo aparece grande en el centro, saca los tentáculos y se va a la barra (main.js) -->
@@ -66,7 +66,7 @@
           <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         </button>
         <a class="link link--quiet" data-acceso="entrar" href="https://app.pultec.io/">Entrar</a>
-        <a class="btn btn--small" data-acceso="registro" href="https://app.pultec.io/?registro=1">Probar gratis</a>
+        <a class="btn btn--small" data-acceso="registro" href="https://app.pultec.io/">Probar gratis</a>
       </div>
     </div>
   </header>
@@ -80,7 +80,7 @@
         <div class="hero__side">
           <p class="lead">Configuras tus máquinas una vez y Pultec se encarga de que nada se pase de fecha.</p>
           <div class="hero__ctas">
-            <a class="btn btn--big" data-acceso="registro" href="https://app.pultec.io/?registro=1">Probar Pultec gratis</a>
+            <a class="btn btn--big" data-acceso="registro" href="https://app.pultec.io/">Probar Pultec gratis</a>
             <a class="link" href="#como-funciona">Ver cómo funciona</a>
           </div>
         </div>
@@ -335,7 +335,7 @@
             <div class="plan__top"><h3>Básico</h3></div>
             <p class="plan__desc">Para quien lleva solo el mantenimiento de una planta pequeña.</p>
             <div class="plan__precio"><span class="plan__desde"></span><p class="plan__price"><b data-price-mes="39 €" data-price-anio="31 €">39 €</b><span data-per-mes="al mes" data-per-anio="al mes, facturado al año">al mes</span></p></div>
-            <a class="btn btn--ghost btn--block" data-acceso="registro" href="https://app.pultec.io/?registro=1&amp;plan=basico&amp;periodo=mensual" data-plan-pago>Probar 14 días gratis</a>
+            <a class="btn btn--ghost btn--block" data-acceso="registro" href="https://app.pultec.io/?plan=basico&amp;periodo=mensual" data-plan-pago>Probar 14 días gratis</a>
             <p class="plan__nota">Sin operarios incluidos. Operarios extra a <span data-price-mes="12 €" data-price-anio="12 €">12 €</span> al mes cada uno.</p>
             <p class="plan__incluye">Para empezar:</p>
             <ul class="plan__list">
@@ -353,7 +353,7 @@
             <div class="plan__top"><h3>Estándar</h3></div>
             <p class="plan__desc">Para equipos pequeños con operarios en la calle.</p>
             <div class="plan__precio"><span class="plan__desde"></span><p class="plan__price"><b data-price-mes="79 €" data-price-anio="63 €">79 €</b><span data-per-mes="al mes" data-per-anio="al mes, facturado al año">al mes</span></p></div>
-            <a class="btn btn--ghost btn--block" data-acceso="registro" href="https://app.pultec.io/?registro=1&amp;plan=estandar&amp;periodo=mensual" data-plan-pago>Probar 14 días gratis</a>
+            <a class="btn btn--ghost btn--block" data-acceso="registro" href="https://app.pultec.io/?plan=estandar&amp;periodo=mensual" data-plan-pago>Probar 14 días gratis</a>
             <p class="plan__nota">Operarios extra a <span data-price-mes="9 €" data-price-anio="9 €">9 €</span> al mes cada uno.</p>
             <p class="plan__incluye">Todo lo del Básico, más:</p>
             <ul class="plan__list">
@@ -374,7 +374,7 @@
             <div class="plan__top"><h3>Premium</h3><span class="plan__badge">Más elegido</span></div>
             <p class="plan__desc">Para equipos de mantenimiento que quieren tenerlo todo medido.</p>
             <div class="plan__precio"><span class="plan__desde"></span><p class="plan__price"><b data-price-mes="179 €" data-price-anio="143 €">179 €</b><span data-per-mes="al mes" data-per-anio="al mes, facturado al año">al mes</span></p></div>
-            <a class="btn btn--block" data-acceso="registro" href="https://app.pultec.io/?registro=1&amp;plan=premium&amp;periodo=mensual" data-plan-pago>Probar 14 días gratis</a>
+            <a class="btn btn--block" data-acceso="registro" href="https://app.pultec.io/?plan=premium&amp;periodo=mensual" data-plan-pago>Probar 14 días gratis</a>
             <p class="plan__nota">Operarios extra a <span data-price-mes="7 €" data-price-anio="7 €">7 €</span> al mes cada uno.</p>
             <p class="plan__incluye">Todo lo del Estándar, más:</p>
             <ul class="plan__list">
@@ -447,7 +447,7 @@
         <h2>Empieza hoy.<br> Tu próxima orden se creará sola.</h2>
         <div class="final__side">
           <p class="lead">Da de alta tu primera máquina en dos minutos.</p>
-          <a class="btn btn--big" data-acceso="registro" href="https://app.pultec.io/?registro=1">Probar Pultec gratis</a>
+          <a class="btn btn--big" data-acceso="registro" href="https://app.pultec.io/">Probar Pultec gratis</a>
         </div>
       </div>
     </section>
@@ -463,40 +463,7 @@
     </div>
   </footer>
 
-  <!-- Entrar / crear cuenta sin salir de la landing (main.js). Al terminar lleva a la app con la sesión puesta.
-       Sin JS, los botones siguen llevando a la pantalla de acceso de la app. -->
-  <dialog class="acceso" id="acceso" aria-labelledby="acceso-titulo">
-    <form class="acceso__caja" id="acceso-form" novalidate>
-      <button type="button" class="acceso__cerrar" data-cerrar aria-label="Cerrar">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-      <span class="brand acceso__marca"><img src="assets/pultec.png" alt="" width="28" height="28">Pultec</span>
-      <p class="acceso__plan" id="acceso-plan" hidden></p>
-      <h2 id="acceso-titulo">Crea tu cuenta</h2>
-      <p class="acceso__sub" id="acceso-sub"></p>
 
-      <button type="button" class="btn btn--ghost btn--block" id="acceso-google" hidden>Continuar con Google</button>
-      <p class="acceso__o" id="acceso-o" hidden><span>o con tu correo</span></p>
-
-      <label class="campo">
-        <span>Correo</span>
-        <input type="email" id="acceso-correo" autocomplete="email" inputmode="email" placeholder="nombre@empresa.com" required>
-      </label>
-      <label class="campo" id="acceso-campo-clave">
-        <span>Contraseña</span>
-        <span class="campo__clave">
-          <input type="password" id="acceso-clave" autocomplete="new-password" minlength="6" required>
-          <button type="button" class="campo__ver" id="acceso-ver" aria-pressed="false">Ver</button>
-        </span>
-      </label>
-      <button type="button" class="acceso__olvido" id="acceso-olvido" hidden>¿Has olvidado la contraseña?</button>
-
-      <p class="acceso__aviso" id="acceso-aviso" role="status" hidden></p>
-      <button type="submit" class="btn btn--block" id="acceso-enviar">Crear cuenta</button>
-      <p class="acceso__cambio"><span id="acceso-cambio-texto"></span> <button type="button" id="acceso-cambio"></button></p>
-    </form>
-  </dialog>
-
-  <script src="main.js?v=18" defer></script>
+  <script src="main.js?v=20" defer></script>
 </body>
 </html>

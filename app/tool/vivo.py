@@ -5,8 +5,8 @@ Arranca la app en http://localhost:8080 y, cada vez que cambia un .dart de lib/,
 hace hot reload (r) sin perder el estado; si cambian assets o pubspec, o Flutter rechaza
 el reload (cambios de estructura), hot restart (R).
 
-Uso (desde app/):  python3 tool/vivo.py     · Ctrl+C para parar.
-                   python3 tool/vivo.py --industrial  → Pultec (MARCA=industrial) en :8081.
+Uso (desde app/):  python3 tool/vivo.py     · Ctrl+C para parar. Siempre Pultec (MARCA=industrial):
+                   Pulcón ya no se sirve; --industrial se acepta por compatibilidad y no cambia nada.
                    Usa la Supabase local (`supabase start`, localhost:54321). Con --produccion, la de producción.
 """
 
@@ -17,7 +17,6 @@ import threading
 import time
 
 APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-INDUSTRIAL = "--industrial" in sys.argv
 PRODUCCION = "--produccion" in sys.argv
 # Supabase local de `supabase start`: URL y clave publicable son las de serie de la CLI (iguales en cualquier equipo).
 SUPABASE_LOCAL = [
@@ -26,7 +25,7 @@ SUPABASE_LOCAL = [
     "--dart-define=SUPABASE_PUBLICABLE=sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH",
     "--dart-define=LANDING_URL=http://localhost:8001/",  # landing local: ./entorno.sh landing
 ]
-PUERTO = os.environ.get("PUERTO", "8081" if INDUSTRIAL else "8080")
+PUERTO = os.environ.get("PUERTO", "8080")
 # Windows: la consola no es UTF-8 por defecto (emoji y tildes rompían el print).
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -50,7 +49,7 @@ def huella(rutas):
 def main():
     flutter = subprocess.Popen(
         ["flutter.bat" if os.name == "nt" else "flutter", "run", "-d", "web-server", "--web-port", PUERTO, "--web-hostname", "localhost"]
-        + (["--dart-define=MARCA=industrial"] if INDUSTRIAL else [])
+        + ["--dart-define=MARCA=industrial"]
         + ([] if PRODUCCION else SUPABASE_LOCAL),
         cwd=APP,
         stdin=subprocess.PIPE,
@@ -61,7 +60,7 @@ def main():
         errors="replace",
         bufsize=1,
     )
-    print(f"\n🐙 {'Pultec' if INDUSTRIAL else 'Pulcón'} en vivo → http://localhost:{PUERTO}  · Supabase {'PRODUCCIÓN' if PRODUCCION else 'local'}  (Ctrl+C para parar)\n", flush=True)
+    print(f"\n🐙 Pultec en vivo → http://localhost:{PUERTO}  · Supabase {'PRODUCCIÓN' if PRODUCCION else 'local'}  (Ctrl+C para parar)\n", flush=True)
 
     def enviar(tecla):
         try:

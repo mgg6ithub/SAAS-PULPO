@@ -31,7 +31,7 @@ jobs:
       - run: flutter pub get
       # Solo los errores paran: los avisos se ven en el registro sin bloquear.
       - run: flutter analyze --no-fatal-warnings --no-fatal-infos
-      - run: flutter test
+      - run: flutter test --dart-define=MARCA=residencial   # Pulcón (desactivado): solo se prueba, nunca se publica
 
   # Crea y borra sus propias cuentas (tool/probar_nube.py); nunca toca las cuentas fijas.
   # Necesita los secretos SUPABASE_ACCESS_TOKEN y SUPABASE_PROJECT_REF (el proyecto de desarrollo).

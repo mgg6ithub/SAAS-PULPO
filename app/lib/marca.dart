@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Variante de la app, elegida al compilar: Pulcón (por defecto) o Pultec, la industrial
-/// (`--dart-define=MARCA=industrial`). Todo lo que cambia entre las dos sale de aquí: nombre, color,
-/// palabras, iconos y funciones visibles. Al ser constante, en Pultec lo industrial ni se compila.
-const industrial = String.fromEnvironment('MARCA') == 'industrial';
+/// Variante de la app. Pulcón está DESACTIVADO hasta nueva orden: en web (lo único que se publica) siempre es
+/// Pultec, pase lo que pase en `MARCA`. Solo los tests, que no corren en web, pueden seguir probando Pulcón con
+/// `flutter test --dart-define=MARCA=residencial`. Todo lo que cambia entre las dos sale de aquí: nombre, color,
+/// palabras, iconos y funciones visibles.
+const industrial = bool.fromEnvironment('dart.library.js_interop') || String.fromEnvironment('MARCA') != 'residencial';
 
 class Marca {
   static const nombre = industrial ? 'Pultec' : 'Pulcón';
