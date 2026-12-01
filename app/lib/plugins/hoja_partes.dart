@@ -66,15 +66,9 @@ class HojaPartes {
   bool finde(int d) => DateTime(anio, mes, d).weekday >= DateTime.saturday;
 }
 
-/// Trae los partes del mes y monta la hoja.
-Future<HojaPartes> cargarHojaPartes(int anio, int mes) async {
-  final desde = DateTime(anio, mes), hasta = DateTime(anio, mes + 1, 0);
-  final partes = [for (final f in await store.nube!.partesTrabajo(desde, hasta)) ParteTrabajo.fromFila(f)];
-  return hojaPartes(anio, mes, partes, store.trabajadores);
-}
-
-/// La hoja, sin red: los operarios activos y cualquiera con partes ese mes, por nombre.
-HojaPartes hojaPartes(int anio, int mes, List<ParteTrabajo> partes, List<Trabajador> trabajadores) {
+/// La hoja, sin red: los operarios activos y cualquiera con partes ese mes, por nombre. Con [todos] en falso, solo
+/// los que tienen algún parte en [partes].
+HojaPartes hojaPartes(int anio, int mes, List<ParteTrabajo> partes, List<Trabajador> trabajadores, {bool todos = true}) {
   final dias = DateTime(anio, mes + 1, 0).day;
   final porOperario = <String, Map<int, ParteTrabajo>>{};
   for (final p in partes) {
@@ -82,7 +76,7 @@ HojaPartes hojaPartes(int anio, int mes, List<ParteTrabajo> partes, List<Trabaja
   }
   final operarios = [
     for (final w in trabajadores)
-      if (w.activo || porOperario.containsKey(w.id)) w,
+      if ((todos && w.activo) || porOperario.containsKey(w.id)) w,
   ]..sort((a, b) => a.nombreCompleto.toLowerCase().compareTo(b.nombreCompleto.toLowerCase()));
   final nombreDe = {for (final w in trabajadores) w.id: w.nombreCompleto};
 
@@ -311,16 +305,13 @@ Uint8List xlsxPartes(HojaPartes h) {
 
 // ── Vista previa ──
 
-/// Ventana con la hoja del mes tal como saldrá en el Excel; arriba, el mes y «Descargar».
+/// Excel del mes a pantalla completa, como la descarga de un PDF: arriba el mes y «Descargar Excel»; en medio, los
+/// filtros con los que se construye (estados de los partes, operarios, sin partes o no) y debajo la hoja, que se
+/// rehace al momento con cada filtro, tal como saldrá en el Excel.
 Future<void> abrirVistaPreviaPartes(BuildContext context, {DateTime? mes}) => showDialog(
   context: context,
-  builder: (_) => Dialog(
-    backgroundColor: P.fondo,
-    clipBehavior: Clip.antiAlias,
-    insetPadding: const EdgeInsets.all(24),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    child: _VistaPrevia(mes ?? DateTime(DateTime.now().year, DateTime.now().month)),
-  ),
+  barrierColor: P.velo(),
+  builder: (_) => _VistaPrevia(mes ?? DateTime(DateTime.now().year, DateTime.now().month)),
 );
 
 class _VistaPrevia extends StatefulWidget {
@@ -333,9 +324,16 @@ class _VistaPrevia extends StatefulWidget {
 
 class _VistaPreviaState extends State<_VistaPrevia> {
   late DateTime mes = widget.mes;
-  HojaPartes? hoja;
+
+  /// Partes del mes tal como llegan; la hoja se monta con los filtros en cada cambio, sin volver a la red.
+  List<ParteTrabajo>? partes;
   bool error = false, descargando = false;
   final _h = ScrollController(), _v = ScrollController();
+
+  /// Filtros: qué estados entran, qué operarios (vacío = todos) y si salen los operarios sin partes.
+  final estados = {...EstadoParte.values};
+  final operarios = <String>{};
+  bool conVacios = true;
 
   @override
   void initState() {
@@ -352,12 +350,13 @@ class _VistaPreviaState extends State<_VistaPrevia> {
 
   Future<void> _cargar() async {
     setState(() {
-      hoja = null;
+      partes = null;
       error = false;
     });
     try {
-      final h = await cargarHojaPartes(mes.year, mes.month);
-      if (mounted) setState(() => hoja = h);
+      final desde = DateTime(mes.year, mes.month), hasta = DateTime(mes.year, mes.month + 1, 0);
+      final filas = await store.nube!.partesTrabajo(desde, hasta);
+      if (mounted) setState(() => partes = [for (final f in filas) ParteTrabajo.fromFila(f)]);
     } catch (e) {
       debugPrint('Pultec: no se pudo leer los partes del mes: $e');
       if (mounted) setState(() => error = true);
@@ -369,9 +368,22 @@ class _VistaPreviaState extends State<_VistaPrevia> {
     _cargar();
   }
 
-  Future<void> _descargar() async {
-    final h = hoja;
-    if (h == null) return;
+  /// La hoja con los filtros puestos.
+  HojaPartes? get _hoja {
+    final todos = partes;
+    if (todos == null) return null;
+    final elegidos = todos
+        .where((p) => estados.contains(p.estado) && (operarios.isEmpty || operarios.contains(p.trabajadorId)))
+        .toList();
+    final conPartes = {for (final p in elegidos) p.trabajadorId};
+    final gente = store.trabajadores
+        .where((w) => (operarios.isEmpty || operarios.contains(w.id)) && (conVacios || conPartes.contains(w.id)))
+        .toList();
+    return hojaPartes(mes.year, mes.month, elegidos, gente, todos: conVacios);
+  }
+
+  Future<void> _descargar(HojaPartes? h) async {
+    if (h == null || descargando) return;
     setState(() => descargando = true);
     try {
       await descargar(
@@ -386,92 +398,214 @@ class _VistaPreviaState extends State<_VistaPrevia> {
     if (mounted) setState(() => descargando = false);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final h = hoja;
-    return SizedBox(
-      width: 1400,
-      height: 900,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// Interruptor de filtro con forma de píldora (morada si está puesto), con el punto de color de su estado.
+  Widget _pildora(String texto, bool activo, VoidCallback onTap, {Color? punto}) => InkWell(
+    borderRadius: BorderRadius.circular(20),
+    mouseCursor: SystemMouseCursors.click,
+    onTap: onTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: activo ? P.morado : P.superficie,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: activo ? P.morado : P.borde),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 12, 16),
-            child: Row(
+          if (punto != null) ...[
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: punto,
+                shape: BoxShape.circle,
+                border: activo ? Border.all(color: Colors.white, width: 1.5) : null,
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Text(
+            texto,
+            style: TextStyle(fontWeight: FontWeight.w600, color: activo ? Colors.white : P.texto),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// Operarios que entran: menú con una casilla por operario (ninguno marcado = todos).
+  Widget _menuOperarios() {
+    final gente = store.trabajadores.where((w) => w.activo || (partes ?? []).any((p) => p.trabajadorId == w.id)).toList()
+      ..sort((a, b) => a.nombreCompleto.toLowerCase().compareTo(b.nombreCompleto.toLowerCase()));
+    return MenuAnchor(
+      menuChildren: [
+        CheckboxMenuButton(
+          value: operarios.isEmpty,
+          closeOnActivate: false,
+          onChanged: (_) => setState(operarios.clear),
+          child: const Text('Todos los operarios'),
+        ),
+        for (final w in gente)
+          CheckboxMenuButton(
+            value: operarios.contains(w.id),
+            closeOnActivate: false,
+            onChanged: (v) => setState(() => v == true ? operarios.add(w.id) : operarios.remove(w.id)),
+            child: Text(w.nombreCompleto),
+          ),
+      ],
+      builder: (context, c, _) => BotonAccion(
+        operarios.isEmpty
+            ? 'Todos los operarios'
+            : operarios.length == 1
+            ? (store.trabajador(operarios.first)?.nombreCompleto ?? '1 operario')
+            : '${operarios.length} operarios',
+        icono: Icons.people_outline_rounded,
+        onPressed: () => c.isOpen ? c.close() : c.open(),
+      ),
+    );
+  }
+
+  Widget _barra(HojaPartes? h) {
+    final n = h == null ? 0 : partes!.where((p) => estados.contains(p.estado) && (operarios.isEmpty || operarios.contains(p.trabajadorId))).length;
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      decoration: BoxDecoration(
+        color: P.superficie,
+        border: Border(bottom: BorderSide(color: P.borde)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Partes de trabajo',
-                        style: TextStyle(fontFamily: P.titulos, fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -.5),
-                      ),
-                      const SizedBox(height: 4),
-                      Text('Así sale el Excel que se descarga.', style: TextStyle(fontSize: 13.5, color: P.textoSuave)),
-                    ],
-                  ),
+                Text(
+                  'Excel de partes de trabajo',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                 ),
-                IconButton(
-                  tooltip: 'Mes anterior',
-                  onPressed: () => _mover(-1),
-                  icon: Icon(Icons.chevron_left_rounded, color: P.textoSuave),
-                ),
-                SizedBox(
-                  width: 140,
-                  child: Text(
-                    '${nombresMes[mes.month - 1]} ${mes.year}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Mes siguiente',
-                  onPressed: () => _mover(1),
-                  icon: Icon(Icons.chevron_right_rounded, color: P.textoSuave),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(
-                  onPressed: h == null || descargando ? null : _descargar,
-                  child: Text(descargando ? 'Preparando…' : 'Descargar Excel'),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  tooltip: 'Cerrar',
-                  onPressed: () => Navigator.pop(context),
-                  icon: Icon(CupertinoIcons.xmark, size: 17, color: P.textoSuave),
+                Text(
+                  h == null ? 'Cargando…' : '$n ${n == 1 ? 'parte' : 'partes'} en la hoja',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: P.textoSuave),
                 ),
               ],
             ),
           ),
-          Divider(height: 1, color: P.borde),
+          BotonAccion('Mes anterior', icono: Icons.chevron_left_rounded, soloIcono: true, onPressed: () => _mover(-1)),
+          SizedBox(
+            width: 140,
+            child: Text(
+              '${nombresMes[mes.month - 1]} ${mes.year}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          BotonAccion('Mes siguiente', icono: Icons.chevron_right_rounded, soloIcono: true, onPressed: () => _mover(1)),
+          const SizedBox(width: 16),
+          BotonPrimario(
+            descargando ? 'Preparando…' : 'Descargar Excel',
+            icono: Icons.download_rounded,
+            conIcono: true,
+            onPressed: () => _descargar(h),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Cerrar (Esc)',
+            onPressed: () => Navigator.pop(context),
+            icon: Icon(CupertinoIcons.xmark, size: 19, color: P.textoSuave),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Filtros, centrados sobre la hoja.
+  Widget _filtros() => Padding(
+    padding: margenPagina,
+    child: Center(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final e in EstadoParte.values)
+            _pildora(
+              e == EstadoParte.pendiente ? 'Pendientes' : '${e.etiqueta}s',
+              estados.contains(e),
+              () => setState(() => estados.contains(e) ? estados.remove(e) : estados.add(e)),
+              punto: e.color,
+            ),
+          const SizedBox(width: 8),
+          _menuOperarios(),
+          _pildora('Operarios sin partes', conVacios, () => setState(() => conVacios = !conVacios)),
+        ],
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final h = _hoja;
+    return Dialog.fullscreen(
+      backgroundColor: P.fondo,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _barra(h),
+          _filtros(),
           Expanded(
-            child: error
-                ? Center(child: Text('No se han podido traer los partes. Revisa la conexión.', style: TextStyle(color: P.textoSuave)))
-                : h == null
-                ? const Center(child: CircularProgressIndicator())
-                : h.bloques.isEmpty
-                ? Center(child: Text('No hay operarios todavía.', style: TextStyle(color: P.textoSuave)))
-                : ColoredBox(
-                    // La hoja va sobre blanco, como en Excel, también con el tema oscuro.
-                    color: Colors.white,
-                    child: Scrollbar(
-                      controller: _v,
-                      child: SingleChildScrollView(
-                        controller: _v,
-                        padding: const EdgeInsets.all(16),
-                        child: Scrollbar(
-                          controller: _h,
-                          notificationPredicate: (n) => n.depth == 0,
-                          child: SingleChildScrollView(
-                            controller: _h,
-                            scrollDirection: Axis.horizontal,
-                            child: _Hoja(h),
+            child: Padding(
+              padding: margenPagina.copyWith(top: 0),
+              child: error
+                  ? Center(
+                      child: Text('No se han podido traer los partes. Revisa la conexión.', style: TextStyle(color: P.textoSuave)),
+                    )
+                  : h == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : h.bloques.isEmpty
+                  ? Vacio(
+                      icono: Icons.table_view_outlined,
+                      titulo: 'La hoja sale vacía',
+                      texto: 'Ningún parte cumple los filtros. Prueba con otros estados u operarios.',
+                    )
+                  : DecoratedBox(
+                      // La hoja va sobre blanco, como en Excel, también con el tema oscuro.
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(P.radio),
+                        border: Border.all(color: P.borde),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(P.radio),
+                        child: ScrollbarTheme(
+                          data: ScrollbarTheme.of(context).copyWith(crossAxisMargin: 6, mainAxisMargin: 6),
+                          child: Scrollbar(
+                            controller: _v,
+                            child: SingleChildScrollView(
+                              controller: _v,
+                              padding: const EdgeInsets.all(16),
+                              child: Scrollbar(
+                                controller: _h,
+                                notificationPredicate: (n) => n.depth == 0,
+                                child: SingleChildScrollView(
+                                  controller: _h,
+                                  scrollDirection: Axis.horizontal,
+                                  child: _Hoja(h),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+            ),
           ),
         ],
       ),
