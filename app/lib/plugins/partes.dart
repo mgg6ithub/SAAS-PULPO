@@ -609,7 +609,10 @@ class _FormularioParteState extends State<FormularioParte> {
       ..sort((a, b) => a.nombreCompleto.toLowerCase().compareTo(b.nombreCompleto.toLowerCase()));
     final nombre = store.trabajadores.where((w) => w.id == operario).firstOrNull?.nombreCompleto;
     final incrustada = widget.incrustada;
+    // Validado por la oficina: el técnico solo lo ve, sin Guardar ni nada que lo cambie.
+    final fijo = !incrustada && !_esAdmin && p?.estado == EstadoParte.validado;
     return VentanaFormulario(
+      soloLectura: fijo,
       etiqueta: 'Parte de trabajo',
       titulo: fecha(dia),
       subtitulo: nombre,

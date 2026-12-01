@@ -391,13 +391,21 @@ class _RevisarPartesState extends State<_RevisarPartes> {
           onPressed: () => _decidir(EstadoParte.rechazado),
         ),
       ],
-      principal: BotonPrimario(
-        guardando ? 'Guardando…' : 'Validar',
-        icono: Icons.check_rounded,
-        conIcono: true,
-        color: P.verde,
-        onPressed: () => _decidir(EstadoParte.validado),
-      ),
+      // Ya validado: deja de ser el botón verde y dice que lo está.
+      principal: p.estado == EstadoParte.validado
+          ? BotonAccion(
+              'Validado',
+              icono: Icons.check_rounded,
+              tooltip: 'Este parte ya está validado',
+              onPressed: () => _decidir(EstadoParte.validado),
+            )
+          : BotonPrimario(
+              guardando ? 'Guardando…' : 'Validar',
+              icono: Icons.check_rounded,
+              conIcono: true,
+              color: P.verde,
+              onPressed: () => _decidir(EstadoParte.validado),
+            ),
     ),
   );
 }
