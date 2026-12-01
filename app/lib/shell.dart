@@ -29,6 +29,8 @@ import 'screens/tarea_detalle.dart';
 import 'screens/tareas.dart';
 import 'screens/trabajador_detalle.dart';
 import 'screens/trabajadores.dart';
+import 'plugins/partes.dart' show cargarPlugins, partesActivos, pluginsActivos;
+import 'plugins/partes_vista.dart';
 import 'screens/vista_trabajador.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -36,7 +38,8 @@ import 'widgets.dart';
 
 /// Secciones de la barra lateral, en orden.
 /// `incidencias` y `estadisticas` solo existen en Pultec.
-enum Seccion { inicio, planificacion, clientes, trabajadores, tareas, incidencias, usoActivos, estadisticas, finanzas }
+/// `partes` es un plugin: sale bajo la raya de los plugins solo si la empresa lo tiene activo.
+enum Seccion { inicio, planificacion, clientes, trabajadores, tareas, incidencias, usoActivos, estadisticas, partes, finanzas }
 
 /// Barra lateral + página activa.
 class Shell extends StatefulWidget {
@@ -52,7 +55,7 @@ class _ShellState extends State<Shell> {
     0,
     Seccion.values.length - (industrial ? 2 : 1),
   )]) {
-    Seccion.incidencias || Seccion.usoActivos || Seccion.estadisticas when !industrial => Seccion.inicio,
+    Seccion.incidencias || Seccion.usoActivos || Seccion.estadisticas || Seccion.partes when !industrial => Seccion.inicio,
     final s => s,
   };
   String? clienteId = Uri.base.queryParameters['c'];
@@ -89,6 +92,8 @@ class _ShellState extends State<Shell> {
     pedirOrdenes.addListener(_irAOrdenes);
     pedirIncidencias.addListener(_irAIncidencias);
     pedirUsoActivos.addListener(_irAUso);
+    if (industrial) cargarPlugins();
+    pluginsActivos.addListener(_alCambiarPlugins);
     // ?nuevo=tarea|cliente|trabajador abre ese formulario al entrar (útil para capturas).
     final nuevo = Uri.base.queryParameters['nuevo'];
     if (nuevo != null) {
@@ -134,6 +139,7 @@ class _ShellState extends State<Shell> {
     pedirOrdenes.removeListener(_irAOrdenes);
     pedirIncidencias.removeListener(_irAIncidencias);
     pedirUsoActivos.removeListener(_irAUso);
+    pluginsActivos.removeListener(_alCambiarPlugins);
     HardwareKeyboard.instance.removeHandler(_tecla);
     super.dispose();
   }
@@ -165,6 +171,14 @@ class _ShellState extends State<Shell> {
   /// fuera de esta vista). Se ignora al escribir en un campo y con Ctrl/Cmd/Alt. Abre la ventana de nuevo
   /// de la sección; si la abrió una N y sigue arriba (sin un menú o diálogo encima), la cierra.
   /// Las secciones de la barra lateral, en su orden: el atajo 1 va a la primera, el 2 a la segunda…
+  /// Si se apaga el plugin de la vista abierta, se vuelve a Inicio.
+  void _alCambiarPlugins() {
+    if (!mounted) return;
+    setState(() {
+      if (seccion == Seccion.partes && !partesActivos) seccion = Seccion.inicio;
+    });
+  }
+
   List<Seccion> get _ordenMenu => [
     Seccion.inicio,
     Seccion.planificacion,
@@ -173,6 +187,7 @@ class _ShellState extends State<Shell> {
     if (industrial) Seccion.incidencias,
     Seccion.trabajadores,
     if (Marca.finanzas) Seccion.finanzas,
+    if (industrial && partesActivos) Seccion.partes,
   ];
 
   /// Números 1-9: ir a esa sección de la barra lateral (sin diálogos encima ni al escribir).
@@ -403,6 +418,7 @@ class _ShellState extends State<Shell> {
     // ignore: prefer_const_constructors
     Seccion.estadisticas => EstadisticasPultec(),
     Seccion.finanzas => const VistaFinanzas(),
+    Seccion.partes => const PartesPagina(),
   };
 }
 
@@ -947,7 +963,13 @@ class _BarraState extends State<_Barra> {
   /// Dónde va la raya del grupo: bajo el centro del icono de su cabeza.
   double get _xRaya => 12 + 10 * escala;
 
-  Widget _menu(int vencidas) {
+  /// Raya que separa las secciones de los plugins activos (como los plugins de Obsidian).
+  static const _altoRayaPlugins = 17.0;
+
+  Widget _menu(int vencidas) =>
+      ValueListenableBuilder(valueListenable: pluginsActivos, builder: (_, _, _) => _menuCon(vencidas));
+
+  Widget _menuCon(int vencidas) {
     final conUso = industrial && activosPorTurnos().isNotEmpty;
     // Estando en «Uso de activos», el grupo no se pliega.
     final abierto = conUso && (_activosAbierto || widget.seccion == Seccion.usoActivos);
@@ -964,6 +986,8 @@ class _BarraState extends State<_Barra> {
       if (industrial) (Icons.insights_outlined, 'Estadísticas', Seccion.estadisticas, 0),
       if (Marca.finanzas) (Icons.euro_rounded, 'Finanzas', Seccion.finanzas, 0),
     ];
+    // Plugins activos de la empresa, debajo de la raya.
+    final plugins = [if (industrial && partesActivos) (Icons.edit_note_rounded, 'Partes', Seccion.partes, 0)];
     final subs = [if (conUso && !iconos) (Icons.event_note_outlined, 'Uso de activos', Seccion.usoActivos)];
     final altoGrupo = subs.length * (_altoSub + _huecoSub) + _huecoSub;
 
@@ -985,6 +1009,14 @@ class _BarraState extends State<_Barra> {
         }
         if (abierto) y += altoGrupo;
       }
+    }
+    if (plugins.isNotEmpty) y += _altoRayaPlugins;
+    for (final x in plugins) {
+      if (x.$3 == widget.seccion) {
+        top = y;
+        left = 0;
+      }
+      y += _altoItem + _hueco;
     }
     final enSub = subs.any((x) => x.$3 == widget.seccion);
     // Solo iconos: la marca de «Uso de activos» va sangrada, pasada su rama.
@@ -1035,6 +1067,13 @@ class _BarraState extends State<_Barra> {
                 desplegable: s == Seccion.clientes && subs.isNotEmpty ? abierto : null,
               ),
               if (s == Seccion.clientes && subs.isNotEmpty) _grupo(subs, abierto, altoGrupo),
+            ],
+            if (plugins.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: (_altoRayaPlugins - 1) / 2),
+                child: Divider(height: 1, color: P.bordeBarra),
+              ),
+              for (final (icono, texto, s, aviso) in plugins) _item(icono, texto, s, aviso: aviso),
             ],
           ],
         ),

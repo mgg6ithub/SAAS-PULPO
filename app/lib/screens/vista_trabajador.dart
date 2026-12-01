@@ -395,7 +395,9 @@ class _ShellTrabajadorState extends State<ShellTrabajador> {
         // Pultec: sus notificaciones abajo a la derecha, como la oficina (lo que le responde la oficina).
         floatingActionButton: industrial && w != null
             ? Notificaciones(
-                fuente: () => avisosTecnico(w),
+                fuente: () => [...avisosTecnico(w), ...avisosPartes(() => context)]
+                  ..sort((a, b) => b.cuando.compareTo(a.cuando)),
+                tambien: misPartes,
                 clave: 'avisos_tecnico_${w.id}',
                 conHistorial: false,
                 textoVacio: 'Todo al día. Aquí verás lo que te responda la oficina.',

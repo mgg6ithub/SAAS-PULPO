@@ -641,6 +641,28 @@ class Nube {
     onConflict: 'trabajador_id,fecha',
   );
 
+  /// La oficina revisa un parte: guarda lo corregido ([fila]), el estado, la nota para el técnico y, si corrigió algo,
+  /// qué datos ([cambios]) para avisarle.
+  Future<void> revisarParte(
+    String id, {
+    required Map<String, dynamic> fila,
+    required String estado,
+    required String nota,
+    required List<String> cambios,
+  }) {
+    final ahora = DateTime.now().toUtc().toIso8601String();
+    return _db
+        .from('partes_trabajo')
+        .update({
+          ...fila..remove('trabajador_id'),
+          'estado': estado,
+          'nota_revision': nota,
+          if (estado != 'pendiente') 'revisado_at': ahora,
+          if (cambios.isNotEmpty) ...{'cambios': cambios, 'cambiado_at': ahora},
+        })
+        .eq('id', id);
+  }
+
   Future<void> borrarParte(String trabajadorId, DateTime dia) => _db
       .from('partes_trabajo')
       .delete()

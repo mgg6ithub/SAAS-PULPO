@@ -30,7 +30,11 @@ class Aviso {
 
   /// De quién va el aviso, para poner su foto (null = de nadie en concreto).
   final String? trabajadorId;
+
+  /// Qué hacer al pulsarlo, si no es abrir una orden, un activo o una incidencia (p. ej. un parte de trabajo).
+  final VoidCallback? alPulsar;
   const Aviso({
+    this.alPulsar,
     required this.id,
     required this.titulo,
     required this.detalle,
@@ -181,8 +185,12 @@ class Notificaciones extends StatefulWidget {
   final String clave;
   final bool conHistorial;
   final String textoVacio;
+
+  /// Otra fuente de cambios, además de los datos (p. ej. los partes del técnico).
+  final Listenable? tambien;
   const Notificaciones({
     super.key,
+    this.tambien,
     required this.onTarea,
     required this.onActivo,
     required this.onSinTecnico,
@@ -223,12 +231,14 @@ class _NotificacionesState extends State<Notificaciones> {
     _conocidos = {for (final a in _todos()) a.id};
     store.addListener(_alCambiar);
     avisosPropios.addListener(_alCambiar);
+    widget.tambien?.addListener(_alCambiar);
   }
 
   @override
   void dispose() {
     store.removeListener(_alCambiar);
     avisosPropios.removeListener(_alCambiar);
+    widget.tambien?.removeListener(_alCambiar);
     _ocultar?.cancel();
     super.dispose();
   }
@@ -279,7 +289,9 @@ class _NotificacionesState extends State<Notificaciones> {
     });
     _guardar();
     if (a.id.startsWith('propio-')) return;
-    if (a.incidencia != null) {
+    if (a.alPulsar != null) {
+      a.alPulsar!();
+    } else if (a.incidencia != null) {
       abrirIncidenciaForm(context, original: a.incidencia);
     } else if (a.tareaId != null) {
       widget.onTarea(a.tareaId!);

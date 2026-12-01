@@ -10,7 +10,6 @@ import 'cuenta.dart';
 import 'importar_exportar.dart';
 import 'tipos_competencias.dart';
 import '../marca.dart';
-import '../plugins/hoja_partes.dart';
 import '../plugins/partes.dart';
 import '../plataforma_io.dart' if (dart.library.js_interop) '../plataforma_web.dart';
 
@@ -831,8 +830,8 @@ String _landingConTema() {
   return u.replace(queryParameters: {...u.queryParameters, 'tema': ajustes.oscuro ? 'oscuro' : 'claro'}).toString();
 }
 
-/// Plugins de la empresa (solo el admin): cada uno con su interruptor y, el de partes, con lo que se hace con ellos
-/// (rellenar el de cualquier operario y descargar el mes en Excel).
+/// Plugins de la empresa (solo el admin): cada uno con su interruptor. Al activarlo, sale en la barra lateral bajo
+/// la raya de los plugins, con su vista.
 class _Plugins extends StatefulWidget {
   const _Plugins();
 
@@ -876,18 +875,6 @@ class _PluginsState extends State<_Plugins> {
                 onChanged: _cambiando.contains(id) ? null : (v) => _activar(id, v),
               ),
             ),
-            if (id == 'partes_trabajo' && activos.contains(id)) ...[
-              _Fila(
-                titulo: 'Rellenar un parte',
-                subtitulo: 'El de cualquier operario y día. Los técnicos lo rellenan desde su barra.',
-                child: Enlace('Abrir', onTap: () => abrirParte(context)),
-              ),
-              _Fila(
-                titulo: 'Excel del mes',
-                subtitulo: 'Vista previa de la hoja del mes y, desde ella, descargarla',
-                child: Enlace('Ver', onTap: () => abrirVistaPreviaPartes(context)),
-              ),
-            ],
           ]),
       ],
     ),

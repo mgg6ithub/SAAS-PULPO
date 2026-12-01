@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../forms.dart';
 import '../models.dart';
+import '../notificaciones.dart' show Aviso;
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -14,8 +17,8 @@ const pluginsDisponibles = <(String, String, String)>[
   (
     'partes_trabajo',
     'Partes de trabajo',
-    'Cada técnico rellena el parte de su día (proyecto, horas, dietas, pluses y vehículo) y tú descargas el mes en '
-        'Excel, un bloque por operario con los días en columnas.',
+    'Cada técnico rellena el parte de su día (proyecto, horas, dietas, pluses y vehículo). Tú los revisas uno a uno '
+        'en la vista Partes de la barra lateral, los corriges y los validas, y descargas el mes en Excel.',
   ),
 ];
 
@@ -27,10 +30,53 @@ Future<void> cargarPlugins() async {
   if (n == null) return;
   try {
     pluginsActivos.value = await n.pluginsActivos();
+    cargarMisPartes();
   } catch (e) {
     debugPrint('Pultec: no se pudieron leer los plugins: $e');
   }
 }
+
+/// Partes del técnico con sesión de las dos últimas semanas, para avisarle de lo que la oficina ha revisado o
+/// corregido ([avisosPartes]). Se refrescan cada pocos minutos mientras la app está abierta.
+final misPartes = ValueNotifier<List<ParteTrabajo>>([]);
+Timer? _refrescoPartes;
+
+Future<void> cargarMisPartes() async {
+  final n = store.nube, w = n?.trabajadorId;
+  if (n == null || w == null || !partesActivos) return;
+  _refrescoPartes ??= Timer.periodic(const Duration(minutes: 3), (_) => cargarMisPartes());
+  try {
+    final filas = await n.partesTrabajo(masDias(hoy(), -14), hoy(), trabajadorId: w);
+    misPartes.value = [for (final f in filas) ParteTrabajo.fromFila(f)];
+  } catch (e) {
+    debugPrint('Pultec: no se pudieron leer tus partes: $e');
+  }
+}
+
+/// Avisos del técnico sobre sus partes: validado, rechazado (con la nota) o corregido por la oficina (qué datos).
+/// Al pulsarlos se abre el parte.
+List<Aviso> avisosPartes(BuildContext Function() contexto) => [
+  for (final p in misPartes.value)
+    if (p.id != null && (p.estado != EstadoParte.pendiente || p.cambiadoAt != null))
+      Aviso(
+        id: 'parte-${p.id}-${p.estado.name}-${(p.cambiadoAt ?? p.revisadoAt)?.millisecondsSinceEpoch}',
+        titulo: switch (p.estado) {
+          EstadoParte.rechazado => 'La oficina ha rechazado tu parte del ${fecha(p.fecha)}',
+          EstadoParte.validado when p.cambios.isNotEmpty =>
+            'La oficina ha corregido y validado tu parte del ${fecha(p.fecha)}',
+          EstadoParte.validado => 'La oficina ha validado tu parte del ${fecha(p.fecha)}',
+          EstadoParte.pendiente => 'La oficina ha corregido tu parte del ${fecha(p.fecha)}',
+        },
+        detalle: [
+          if (p.cambios.isNotEmpty) 'Cambiado: ${p.cambios.join(', ').toLowerCase()}',
+          if (p.notaRevision.isNotEmpty) p.notaRevision,
+        ].join('. '),
+        color: p.estado == EstadoParte.pendiente ? P.morado : p.estado.color,
+        urgente: p.estado == EstadoParte.rechazado,
+        cuando: p.cambiadoAt ?? p.revisadoAt ?? p.actualizado ?? p.fecha,
+        alPulsar: () => abrirParte(contexto(), trabajadorId: p.trabajadorId, dia: p.fecha),
+      ),
+];
 
 Future<void> activarPlugin(String id, bool activo) async {
   await store.nube!.activarPlugin(id, activo);
@@ -91,8 +137,20 @@ class LineaParte {
   );
 }
 
+/// En qué punto está un parte: lo ha mandado el técnico (pendiente) o la oficina lo ha dado por bueno o rechazado.
+enum EstadoParte {
+  pendiente('Pendiente', P.ambar),
+  validado('Validado', P.verde),
+  rechazado('Rechazado', P.rojo);
+
+  final String etiqueta;
+  final Color color;
+  const EstadoParte(this.etiqueta, this.color);
+}
+
 /// El parte de un operario en un día (tabla `partes_trabajo`).
 class ParteTrabajo {
+  String? id;
   String trabajadorId;
   DateTime fecha;
   bool descanso;
@@ -101,7 +159,20 @@ class ParteTrabajo {
   Set<String> dietas, pluses;
   String vehiculo, observaciones;
 
+  /// Revisión de la oficina: estado, nota para el técnico, qué datos corrigió y cuándo.
+  EstadoParte estado;
+  String notaRevision;
+  List<String> cambios;
+  DateTime? revisadoAt, cambiadoAt, actualizado;
+
   ParteTrabajo({
+    this.id,
+    this.estado = EstadoParte.pendiente,
+    this.notaRevision = '',
+    this.cambios = const [],
+    this.revisadoAt,
+    this.cambiadoAt,
+    this.actualizado,
     required this.trabajadorId,
     required this.fecha,
     this.descanso = false,
@@ -139,7 +210,23 @@ class ParteTrabajo {
     'observaciones': observaciones.trim(),
   };
 
+  /// Copia para comparar lo que había con lo que se ha corregido ([cambiosParte]).
+  ParteTrabajo copia() => ParteTrabajo.fromFila({
+    ...toFila(),
+    'id': id,
+    'estado': estado.name,
+    'nota_revision': notaRevision,
+    'cambios': cambios,
+  });
+
   factory ParteTrabajo.fromFila(Map x) => ParteTrabajo(
+    id: x['id'] as String?,
+    estado: EstadoParte.values.asNameMap()[x['estado']] ?? EstadoParte.pendiente,
+    notaRevision: x['nota_revision'] as String? ?? '',
+    cambios: [...(x['cambios'] as List? ?? const []).cast<String>()],
+    revisadoAt: DateTime.tryParse(x['revisado_at'] as String? ?? '')?.toLocal(),
+    cambiadoAt: DateTime.tryParse(x['cambiado_at'] as String? ?? '')?.toLocal(),
+    actualizado: DateTime.tryParse(x['updated_at'] as String? ?? '')?.toLocal(),
     trabajadorId: x['trabajador_id'] as String,
     fecha: DateTime.parse(x['fecha'] as String),
     descanso: x['descanso'] as bool? ?? false,
@@ -152,6 +239,26 @@ class ParteTrabajo {
     vehiculo: x['vehiculo'] as String? ?? '',
     observaciones: x['observaciones'] as String? ?? '',
   );
+}
+
+/// Datos que cambian entre [antes] y [ahora], con su nombre para el aviso al técnico («Horas extras», «Dietas»…).
+List<String> cambiosParte(ParteTrabajo antes, ParteTrabajo ahora) {
+  final a = antes.toFila(), b = ahora.toFila();
+  String j(Object? x) => x is List ? x.map((e) => '$e').join('|') : '$x';
+  return [
+    for (final (claves, nombre) in [
+      (['descanso'], 'Día de descanso'),
+      (['lineas'], 'Trabajo realizado'),
+      (['horas_normales'], 'Horas normales'),
+      (['horas_extras'], 'Horas extras'),
+      (['nocturnidad'], 'Nocturnidad'),
+      (dietasParte.keys.toList(), 'Dietas'),
+      (['pluses'], 'Pluses'),
+      (['vehiculo'], 'Vehículo'),
+      (['observaciones'], 'Observaciones'),
+    ])
+      if (claves.any((k) => j(a[k]) != j(b[k]))) nombre,
+  ];
 }
 
 /// «8», «8.5»: sin decimales de sobra, con punto (Excel lo lee como número).
@@ -173,7 +280,14 @@ Future<void> abrirParte(BuildContext context, {String? trabajadorId, DateTime? d
 class FormularioParte extends StatefulWidget {
   final String? trabajadorId;
   final DateTime dia;
-  const FormularioParte({super.key, this.trabajadorId, required this.dia});
+
+  /// Revisión de la oficina: el parte ya cargado, sin cabecera ni Guardar; cada cambio se escribe en [parte] y
+  /// avisa con [onCambio] (quien lo revisa decide cuándo guardarlo).
+  final ParteTrabajo? parte;
+  final VoidCallback? onCambio;
+  const FormularioParte({super.key, this.trabajadorId, required this.dia, this.parte, this.onCambio});
+
+  bool get incrustada => parte != null;
 
   @override
   State<FormularioParte> createState() => _FormularioParteState();
@@ -198,7 +312,47 @@ class _FormularioParteState extends State<FormularioParte> {
   @override
   void initState() {
     super.initState();
-    _cargar();
+    if (widget.incrustada) {
+      _poner(widget.parte!);
+      for (final c in [normales, extras, nocturnidad, vehiculo, observaciones]) {
+        c.addListener(_volcar);
+      }
+    } else {
+      _cargar();
+    }
+  }
+
+  /// En la revisión, cualquier cambio (interruptores, dietas, líneas…) se escribe en el parte al momento.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    if (widget.incrustada && parte != null) _volcar();
+  }
+
+  /// Escribe lo del formulario en el parte (las horas mal escritas se quedan como estaban) y avisa.
+  void _volcar() {
+    final p = parte;
+    if (p == null) return;
+    for (final (i, l) in p.lineas.indexed) {
+      if (i < proyectos.length) {
+        l
+          ..proyecto = proyectos[i].text
+          ..trabajo = trabajos[i].text;
+      }
+    }
+    p
+      ..normales = _leerHoras(normales.text) ?? p.normales
+      ..extras = _leerHoras(extras.text) ?? p.extras
+      ..nocturnidad = _leerHoras(nocturnidad.text) ?? p.nocturnidad
+      ..vehiculo = vehiculo.text
+      ..observaciones = observaciones.text;
+    widget.onCambio?.call();
+  }
+
+  TextEditingController _controlador(String texto) {
+    final c = TextEditingController(text: texto);
+    if (widget.incrustada) c.addListener(_volcar);
+    return c;
   }
 
   @override
@@ -226,25 +380,30 @@ class _FormularioParteState extends State<FormularioParte> {
       error = 'No se ha podido traer el parte guardado. Revisa la conexión.';
     }
     if (!mounted) return;
+    _poner(p);
+  }
+
+  /// Pone el parte en el formulario.
+  void _poner(ParteTrabajo p) {
     for (final c in [...proyectos, ...trabajos]) {
       c.dispose();
     }
     proyectos
       ..clear()
-      ..addAll(p.lineas.map((l) => TextEditingController(text: l.proyecto)));
+      ..addAll(p.lineas.map((l) => _controlador(l.proyecto)));
     trabajos
       ..clear()
-      ..addAll(p.lineas.map((l) => TextEditingController(text: l.trabajo)));
+      ..addAll(p.lineas.map((l) => _controlador(l.trabajo)));
     normales.text = p.normales == 0 ? '' : horasTexto(p.normales);
     extras.text = p.extras == 0 ? '' : horasTexto(p.extras);
     nocturnidad.text = p.nocturnidad == 0 ? '' : horasTexto(p.nocturnidad);
     vehiculo.text = p.vehiculo;
     observaciones.text = p.observaciones;
     horasAMano = p.normales + p.extras > 0 && (p.normales + p.extras - p.horasLineas).abs() > .01;
-    setState(() {
-      parte = p;
-      cargando = false;
-    });
+    parte = p;
+    cargando = false;
+    // En la revisión llega ya hecho (desde initState): no hay que avisar de nada.
+    if (!widget.incrustada) super.setState(() {});
   }
 
   /// Reparte las horas de las líneas entre normales (hasta la jornada) y extras.
@@ -260,8 +419,8 @@ class _FormularioParteState extends State<FormularioParte> {
     final anterior = parte!.lineas.isEmpty ? null : parte!.lineas.last;
     // La siguiente empieza donde acabó la anterior y en el mismo proyecto: lo normal es seguir.
     parte!.lineas.add(LineaParte(proyecto: anterior?.proyecto ?? '', inicio: anterior?.fin));
-    proyectos.add(TextEditingController(text: anterior?.proyecto ?? ''));
-    trabajos.add(TextEditingController());
+    proyectos.add(_controlador(anterior?.proyecto ?? ''));
+    trabajos.add(_controlador(''));
   });
 
   void _quitarLinea(int i) => setState(() {
@@ -327,6 +486,7 @@ class _FormularioParteState extends State<FormularioParte> {
     });
     try {
       await store.nube!.guardarParte(p.toFila());
+      cargarMisPartes();
       if (!mounted) return;
       Navigator.pop(context);
       avisoAbajo(context, 'Parte del ${fecha(dia)} guardado');
@@ -423,17 +583,42 @@ class _FormularioParteState extends State<FormularioParte> {
     final operarios = store.trabajadores.where((w) => w.activo || w.id == operario).toList()
       ..sort((a, b) => a.nombreCompleto.toLowerCase().compareTo(b.nombreCompleto.toLowerCase()));
     final nombre = store.trabajadores.where((w) => w.id == operario).firstOrNull?.nombreCompleto;
+    final incrustada = widget.incrustada;
     return VentanaFormulario(
       etiqueta: 'Parte de trabajo',
       titulo: fecha(dia),
       subtitulo: nombre,
+      incrustada: incrustada,
+      sinCabecera: incrustada,
+      sinPie: incrustada,
       onGuardar: _guardar,
-      onRellenar: _rellenar,
+      onRellenar: incrustada ? null : _rellenar,
       puedeGuardar: p != null && !guardando && operario != null,
       avisos: [if (error != null) (error!, () {})],
       campos: [
-        Bloque('Día', primero: true, descripcion: 'Un parte por persona y día. Si ya lo rellenaste, lo cambias.', [
-          if (_esAdmin) ...[
+        // El técnico ve en qué quedó su parte: la nota de la oficina y lo que le corrigió.
+        if (!incrustada && p != null && p.id != null && (p.estado != EstadoParte.pendiente || p.cambios.isNotEmpty))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Consejo(
+              [
+                switch (p.estado) {
+                  EstadoParte.validado => 'La oficina ha validado este parte.',
+                  EstadoParte.rechazado => 'La oficina ha rechazado este parte: corrígelo y guárdalo de nuevo.',
+                  EstadoParte.pendiente => 'Pendiente de revisar por la oficina.',
+                },
+                if (p.notaRevision.isNotEmpty) p.notaRevision,
+                if (p.cambios.isNotEmpty) 'Te ha corregido: ${p.cambios.join(', ').toLowerCase()}.',
+              ].join(' '),
+              clave: 'parte-${p.id}-${p.revisadoAt ?? p.cambiadoAt}',
+            ),
+          ),
+        Bloque(
+          'Día',
+          primero: true,
+          descripcion: incrustada ? null : 'Un parte por persona y día. Si ya lo rellenaste, lo cambias.',
+          [
+          if (_esAdmin && !incrustada) ...[
             etiqueta('Operario'),
             DropdownButtonFormField<String>(
               initialValue: operario,
@@ -446,10 +631,11 @@ class _FormularioParteState extends State<FormularioParte> {
             ),
             const SizedBox(height: 16),
           ],
-          CampoFecha('Fecha', dia, (d) {
-            dia = d;
-            _cargar();
-          }, hasta: hoy()),
+          if (!incrustada)
+            CampoFecha('Fecha', dia, (d) {
+              dia = d;
+              _cargar();
+            }, hasta: hoy()),
           if (p != null)
             FilaInterruptor(
               titulo: 'Día de descanso',

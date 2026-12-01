@@ -25,6 +25,7 @@ import 'industrial/gravedad.dart' show resultadoOt;
 import 'industrial/incidencia.dart';
 import 'industrial/mantenimientos.dart' show dondeEs;
 import 'industrial/planes.dart' show horasRestantesPlan, proximoPlan, raizActivo;
+import 'plugins/partes.dart';
 import 'screens/vista_previa_pdf.dart' show RevisionPdf, revisarPdf;
 
 /// Informe de un trabajo hecho por un trabajador. Con sesión vive en la tabla `informes` y sus fotos en Storage;
@@ -1037,6 +1038,139 @@ Future<void> descargarInformeIncidencia(BuildContext context, Incidencia x) asyn
     nombreCuerpo: 'Resolución',
     generar: (e) => incidenciaPdf(x, e: e),
   );
+}
+
+/// El parte de trabajo de un operario y día en PDF (plugin Partes de trabajo): estado de la revisión, lo trabajado
+/// línea a línea, horas, dietas, pluses, vehículo y observaciones. Es lo que la oficina ve al revisarlo.
+Future<Uint8List> partePdf(ParteTrabajo p) async {
+  final empresa = store.nube?.nombre ?? '';
+  final w = store.trabajador(p.trabajadorId);
+  final doc = pw.Document(
+    title: 'Parte ${w?.nombreCompleto ?? ''} ${fecha(p.fecha)}',
+    author: empresa.isEmpty ? Marca.nombre : empresa,
+  );
+  final celda = pw.TextStyle(fontSize: 10, color: _tintaPdf);
+  final cabecera = pw.TextStyle(fontSize: 8, color: _suavePdf, fontWeight: pw.FontWeight.bold);
+  String hora(int? m) => m == null ? '-' : hhmm(m);
+  final lineas = p.lineas.where((l) => l.proyecto.trim().isNotEmpty || l.trabajo.trim().isNotEmpty || l.inicio != null);
+  doc.addPage(
+    _paginaPdf(
+      logo: await _logoPdf(),
+      empresa: empresa,
+      titulo: 'Parte de trabajo',
+      numero: w?.nombreCompleto ?? '',
+      cuando: fecha(p.fecha),
+      build: (_) => [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    w?.nombreCompleto ?? 'Operario',
+                    style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: _tintaPdf),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(fecha(p.fecha), style: pw.TextStyle(fontSize: 11, color: _suavePdf)),
+                ],
+              ),
+            ),
+            pw.SizedBox(width: 16),
+            _pildoraPdf(p.estado.etiqueta, p.estado.color),
+          ],
+        ),
+        if (p.descanso)
+          _seccionPdf('Día de descanso', 'Este día no se trabajó.')
+        else ...[
+          pw.SizedBox(height: 18),
+          _etiquetaPdf('Trabajo realizado'),
+          pw.SizedBox(height: 6),
+          pw.Table(
+            columnWidths: const {
+              0: pw.FlexColumnWidth(2.2),
+              1: pw.FixedColumnWidth(52),
+              2: pw.FixedColumnWidth(52),
+              3: pw.FixedColumnWidth(44),
+              4: pw.FlexColumnWidth(3),
+            },
+            border: pw.TableBorder(horizontalInside: pw.BorderSide(color: _bordePdf, width: .6)),
+            children: [
+              pw.TableRow(
+                decoration: pw.BoxDecoration(
+                  border: pw.Border(bottom: pw.BorderSide(color: _bordePdf, width: .8)),
+                ),
+                children: [
+                  for (final t in ['PROYECTO', 'EMPIEZA', 'ACABA', 'HORAS', 'TRABAJO'])
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                      child: pw.Text(t, style: cabecera),
+                    ),
+                ],
+              ),
+              for (final l in lineas)
+                pw.TableRow(
+                  children: [
+                    for (final t in [l.proyecto, hora(l.inicio), hora(l.fin), horasTexto(l.horas), l.trabajo])
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                        child: pw.Text(t.isEmpty ? '-' : t, style: celda),
+                      ),
+                  ],
+                ),
+              if (lineas.isEmpty)
+                pw.TableRow(
+                  children: [
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.all(6),
+                      child: pw.Text('Sin líneas', style: celda),
+                    ),
+                    for (var i = 0; i < 4; i++) pw.SizedBox(),
+                  ],
+                ),
+            ],
+          ),
+          pw.SizedBox(height: 18),
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                child: _tarjetaPdf('Horas', [
+                  _datoPdf('Normales', '${horasTexto(p.normales)} h'),
+                  _datoPdf('Extras', '${horasTexto(p.extras)} h'),
+                  _datoPdf('Nocturnidad', '${horasTexto(p.nocturnidad)} h'),
+                ]),
+              ),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                child: _tarjetaPdf('Dietas y pluses', [
+                  _datoPdf(
+                    'Dietas',
+                    [
+                      for (final d in dietasParte.entries)
+                        if (p.dietas.contains(d.key)) d.value,
+                    ].join(', '),
+                  ),
+                  _datoPdf(
+                    'Pluses',
+                    [
+                      for (final x in plusesParte.entries)
+                        if (p.pluses.contains(x.key)) x.value,
+                    ].join(', '),
+                  ),
+                  _datoPdf('Vehículo', p.vehiculo),
+                ]),
+              ),
+            ],
+          ),
+        ],
+        if (p.observaciones.trim().isNotEmpty) _seccionPdf('Observaciones', p.observaciones.trim()),
+        if (p.notaRevision.trim().isNotEmpty) _seccionPdf('Nota de la oficina', p.notaRevision.trim()),
+      ],
+    ),
+  );
+  return doc.save();
 }
 
 /// La incidencia en PDF (sin parte de OT): qué pasó y dónde, quién y cuándo la comunicó, fotos, la orden que la
