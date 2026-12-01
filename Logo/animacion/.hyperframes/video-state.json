@@ -1,0 +1,484 @@
+{
+  "version": 1,
+  "historyId": "49067c47-e243-4568-8f54-affbe3cafc39",
+  "currentRevision": "3a49a18c-03ee-4f9a-91db-a223be193ec3",
+  "pendingChanges": false,
+  "files": {
+    "assets/icono.jpg": {
+      "hash": "2ab344c5ce151d0b2c20f1bf2b42c1837a2c4e74355772180a351b0aae5ce2eb",
+      "content": "/Users/mike/.cache/hyperframes/history/49067c47-e243-4568-8f54-affbe3cafc39/blobs/2a/2ab344c5ce151d0b2c20f1bf2b42c1837a2c4e74355772180a351b0aae5ce2eb"
+    },
+    "hyperframes.json": {
+      "hash": "35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7",
+      "content": "/Users/mike/.cache/hyperframes/history/49067c47-e243-4568-8f54-affbe3cafc39/blobs/35/35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7"
+    },
+    "index.html": {
+      "hash": "8739795c309774a9a48e40cdde772cf3635c23e6d058ee9bf61f09e6c1b29849",
+      "content": "/Users/mike/.cache/hyperframes/history/49067c47-e243-4568-8f54-affbe3cafc39/blobs/87/8739795c309774a9a48e40cdde772cf3635c23e6d058ee9bf61f09e6c1b29849"
+    },
+    "meta.json": {
+      "hash": "1d20ee823fec0f8abfd6a24f2111de38311ddeed6d9458fcd5d4a9905747d838",
+      "content": "/Users/mike/.cache/hyperframes/history/49067c47-e243-4568-8f54-affbe3cafc39/blobs/1d/1d20ee823fec0f8abfd6a24f2111de38311ddeed6d9458fcd5d4a9905747d838"
+    },
+    "package.json": {
+      "hash": "c6fbfc65ec0940a93f60f1e99897ffade5561e12ed66f0853770993739f34b42",
+      "content": "/Users/mike/.cache/hyperframes/history/49067c47-e243-4568-8f54-affbe3cafc39/blobs/c6/c6fbfc65ec0940a93f60f1e99897ffade5561e12ed66f0853770993739f34b42"
+    }
+  },
+  "revisions": {
+    "9148fb33-52a1-48a0-98c1-3495442df0ff": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796153024995,
+      "endedAt": 1796153024995,
+      "files": {
+        "index.html": {
+          "before": "/Users/mike/.cache/hyperframes/history/49067c47-e243-4568-8f54-affbe3cafc39/blobs/2b/2ba9c6b724e4a9f24bdb284ecb5f21a8a2ea6578daf3ae297537e4b68c79b646",
+          "after": "/Users/mike/.cache/hyperframes/history/49067c47-e243-4568-8f54-affbe3cafc39/blobs/c7/c7e4692fec13d73946463e2b54a67d5f6b089def4c21be42fc6ace3e37cdf2d7"
+        }
+      }
+    },
+    "3a49a18c-03ee-4f9a-91db-a223be193ec3": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796153035687,
+      "endedAt": 1796153035688,
+      "files": {
+        "index.html": {
+          "before": "/Users/mike/.cache/hyperframes/history/49067c47-e243-4568-8f54-affbe3cafc39/blobs/c7/c7e4692fec13d73946463e2b54a67d5f6b089def4c21be42fc6ace3e37cdf2d7",
+          "after": "/Users/mike/.cache/hyperframes/history/49067c47-e243-4568-8f54-affbe3cafc39/blobs/87/8739795c309774a9a48e40cdde772cf3635c23e6d058ee9bf61f09e6c1b29849"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "3a49a18c-03ee-4f9a-91db-a223be193ec3",
+      "id": "3ef30072-811b-4203-a0ab-c8741fe920f0"
+    },
+    "revisions": {
+      "3a49a18c-03ee-4f9a-91db-a223be193ec3": [
+        {
+          "id": "3ef30072-811b-4203-a0ab-c8741fe920f0",
+          "scope": "project",
+          "report": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/checks/3ef30072-811b-4203-a0ab-c8741fe920f0.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 3000,
+              "contrast": true,
+              "strict": false,
+              "snapshots": false,
+              "browserGpuMode": "auto"
+            }
+          },
+          "createdAt": 1796153046175,
+          "contentHash": "5d6428acceffc4071093e29fc4999c8b472167038cba05e11de92ab096c1f35c",
+          "revision": "3a49a18c-03ee-4f9a-91db-a223be193ec3",
+          "inputFingerprint": "e72ca9c12a108e0442de417d61142358b7dbb3ea78e3c95f4c86b06b35d2128e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "58a8ae2d-41d8-4e19-a0f6-24e880617215",
+        "scope": "project",
+        "report": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/checks/58a8ae2d-41d8-4e19-a0f6-24e880617215.json",
+        "metadata": {
+          "ok": true,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 3000,
+            "contrast": true,
+            "strict": false,
+            "snapshots": false,
+            "browserGpuMode": "auto"
+          }
+        },
+        "createdAt": 1796153000386,
+        "contentHash": "5d6428acceffc4071093e29fc4999c8b472167038cba05e11de92ab096c1f35c",
+        "revision": null,
+        "inputFingerprint": "ee2610bbc604ad2d5af5efa13cf5246dd6d9913f805fba7ed909ba6056875a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "dd9074c3-8c32-4b57-bc34-e89268734b32",
+        "scope": "project",
+        "report": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/checks/dd9074c3-8c32-4b57-bc34-e89268734b32.json",
+        "metadata": {
+          "ok": true,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 3000,
+            "contrast": true,
+            "strict": false,
+            "snapshots": false,
+            "browserGpuMode": "auto"
+          }
+        },
+        "createdAt": 1796153006896,
+        "contentHash": "5d6428acceffc4071093e29fc4999c8b472167038cba05e11de92ab096c1f35c",
+        "revision": null,
+        "inputFingerprint": "ee2610bbc604ad2d5af5efa13cf5246dd6d9913f805fba7ed909ba6056875a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": {
+      "revision": "3a49a18c-03ee-4f9a-91db-a223be193ec3",
+      "id": "28a2ad8e-12b9-4687-8c37-b70d596a5e9e-3"
+    },
+    "revisions": {
+      "9148fb33-52a1-48a0-98c1-3495442df0ff": [
+        {
+          "scope": "full",
+          "id": "f0ccc1e6-f26f-458e-8cdf-a2a997656aa6-0",
+          "time": 1.65,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796153026513,
+          "contentHash": "ea2e442ac66197c3ebcb68d17813dcedbe53ac120e5a239b6bc92d2db78a28f5",
+          "revision": "9148fb33-52a1-48a0-98c1-3495442df0ff",
+          "inputFingerprint": "272984d5ae157577e827cc1cb6d5dee8bd974bc6973a49dbeffe09db65ba154e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "c5630e16-db02-4cb7-950d-12c91cb54422"
+        },
+        {
+          "scope": "full",
+          "id": "f0ccc1e6-f26f-458e-8cdf-a2a997656aa6-1",
+          "time": 2.2,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796153026514,
+          "contentHash": "c378b6879c7f30b81ff42a2d629116a7e8dc8df4f868e6d3e4dbc7e1ec76b8a0",
+          "revision": "9148fb33-52a1-48a0-98c1-3495442df0ff",
+          "inputFingerprint": "272984d5ae157577e827cc1cb6d5dee8bd974bc6973a49dbeffe09db65ba154e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "c5630e16-db02-4cb7-950d-12c91cb54422"
+        },
+        {
+          "scope": "full",
+          "id": "f0ccc1e6-f26f-458e-8cdf-a2a997656aa6-2",
+          "time": 3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796153026514,
+          "contentHash": "866a6adfaed39fe6c11039019143170f9151520395e9987f9754106f3a1d86b8",
+          "revision": "9148fb33-52a1-48a0-98c1-3495442df0ff",
+          "inputFingerprint": "272984d5ae157577e827cc1cb6d5dee8bd974bc6973a49dbeffe09db65ba154e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "c5630e16-db02-4cb7-950d-12c91cb54422"
+        },
+        {
+          "scope": "full",
+          "id": "f0ccc1e6-f26f-458e-8cdf-a2a997656aa6-3",
+          "time": 6.305,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796153026514,
+          "contentHash": "5d1dfd23cdd14d74db86abf685ee76cf982d941a5fe8f5c8c70290e0c4260fa9",
+          "revision": "9148fb33-52a1-48a0-98c1-3495442df0ff",
+          "inputFingerprint": "272984d5ae157577e827cc1cb6d5dee8bd974bc6973a49dbeffe09db65ba154e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "c5630e16-db02-4cb7-950d-12c91cb54422"
+        }
+      ],
+      "3a49a18c-03ee-4f9a-91db-a223be193ec3": [
+        {
+          "scope": "full",
+          "id": "28a2ad8e-12b9-4687-8c37-b70d596a5e9e-0",
+          "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/cb4b3261-6b2e-42cf-afb2-d23efa9b9bcd/frame-00-at-1.65s.png",
+          "time": 1.65,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796153037019,
+          "contentHash": "63e5f780792c93a0c0e07ec40ea4abf8013a92550d064979861a1635c109792f",
+          "revision": "3a49a18c-03ee-4f9a-91db-a223be193ec3",
+          "inputFingerprint": "e72ca9c12a108e0442de417d61142358b7dbb3ea78e3c95f4c86b06b35d2128e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "28a2ad8e-12b9-4687-8c37-b70d596a5e9e-1",
+          "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/cb4b3261-6b2e-42cf-afb2-d23efa9b9bcd/frame-01-at-2.2s.png",
+          "time": 2.2,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796153037019,
+          "contentHash": "fb06b44d5d173e66c033224913707686c16696d3eb8d7b48999d66299a1086fb",
+          "revision": "3a49a18c-03ee-4f9a-91db-a223be193ec3",
+          "inputFingerprint": "e72ca9c12a108e0442de417d61142358b7dbb3ea78e3c95f4c86b06b35d2128e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "28a2ad8e-12b9-4687-8c37-b70d596a5e9e-2",
+          "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/cb4b3261-6b2e-42cf-afb2-d23efa9b9bcd/frame-02-at-3s.png",
+          "time": 3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796153037019,
+          "contentHash": "61361adcdced6f3cf29f643db75304beb6377ed011c253334a09c6fe00078aea",
+          "revision": "3a49a18c-03ee-4f9a-91db-a223be193ec3",
+          "inputFingerprint": "e72ca9c12a108e0442de417d61142358b7dbb3ea78e3c95f4c86b06b35d2128e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "28a2ad8e-12b9-4687-8c37-b70d596a5e9e-3",
+          "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/cb4b3261-6b2e-42cf-afb2-d23efa9b9bcd/frame-03-at-6.305s.png",
+          "time": 6.305,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796153037019,
+          "contentHash": "713cb7e1264d59cba9e437ab82e1d6909a02de19de947e005648e65256211d9e",
+          "revision": "3a49a18c-03ee-4f9a-91db-a223be193ec3",
+          "inputFingerprint": "e72ca9c12a108e0442de417d61142358b7dbb3ea78e3c95f4c86b06b35d2128e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "scope": "full",
+        "id": "3a11a311-a181-4991-bd39-aec1caeb689e-0",
+        "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/ab3b154f-849d-4bf6-91cc-f8b740267e46/frame-00-at-0.5s.png",
+        "time": 0.5,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796153009198,
+        "contentHash": "0eca9ba6232b48fa7f75a14f0e6153d7ecaab2db97b030e5e24c95e55c57c0e9",
+        "revision": null,
+        "inputFingerprint": "ee2610bbc604ad2d5af5efa13cf5246dd6d9913f805fba7ed909ba6056875a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "3a11a311-a181-4991-bd39-aec1caeb689e-1",
+        "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/ab3b154f-849d-4bf6-91cc-f8b740267e46/frame-01-at-1.2s.png",
+        "time": 1.2,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796153009198,
+        "contentHash": "cb3848f29bb01c8016962e75fa5a832f0d981b7e68278e5c2f564d74b850f6c6",
+        "revision": null,
+        "inputFingerprint": "ee2610bbc604ad2d5af5efa13cf5246dd6d9913f805fba7ed909ba6056875a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "3a11a311-a181-4991-bd39-aec1caeb689e-2",
+        "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/ab3b154f-849d-4bf6-91cc-f8b740267e46/frame-02-at-1.9s.png",
+        "time": 1.9,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796153009198,
+        "contentHash": "113aae10619c2e490163c96f166fbc5ded2f0caea3d432bd2dce264b77a04793",
+        "revision": null,
+        "inputFingerprint": "ee2610bbc604ad2d5af5efa13cf5246dd6d9913f805fba7ed909ba6056875a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "3a11a311-a181-4991-bd39-aec1caeb689e-3",
+        "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/ab3b154f-849d-4bf6-91cc-f8b740267e46/frame-03-at-2.2s.png",
+        "time": 2.2,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796153009198,
+        "contentHash": "61dbb78ba7786759a6b3773cff8269d6bd0ff5d646e31e96ad06050429770b0d",
+        "revision": null,
+        "inputFingerprint": "ee2610bbc604ad2d5af5efa13cf5246dd6d9913f805fba7ed909ba6056875a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "3a11a311-a181-4991-bd39-aec1caeb689e-4",
+        "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/ab3b154f-849d-4bf6-91cc-f8b740267e46/frame-04-at-3s.png",
+        "time": 3,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796153009198,
+        "contentHash": "aca38c9c4772abda4c4a876cec4e2df4f56bfd6c4f901e05a8315f1007effa2b",
+        "revision": null,
+        "inputFingerprint": "ee2610bbc604ad2d5af5efa13cf5246dd6d9913f805fba7ed909ba6056875a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "3a11a311-a181-4991-bd39-aec1caeb689e-5",
+        "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/ab3b154f-849d-4bf6-91cc-f8b740267e46/frame-05-at-5.5s.png",
+        "time": 5.5,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796153009198,
+        "contentHash": "cc8a11307da60d751832675e9bd4367f523e168f9aad62abaf9e560989dd9063",
+        "revision": null,
+        "inputFingerprint": "ee2610bbc604ad2d5af5efa13cf5246dd6d9913f805fba7ed909ba6056875a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "3a11a311-a181-4991-bd39-aec1caeb689e-6",
+        "image": "/Users/mike/Desktop/PULTEC/Logo/animacion/.hyperframes/artifacts/snapshots/ab3b154f-849d-4bf6-91cc-f8b740267e46/frame-06-at-6.305s.png",
+        "time": 6.305,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1796153009198,
+        "contentHash": "d49627150b537a2e0fc276717bfa5fbd03694c08b095e276f782f2e8095872d7",
+        "revision": null,
+        "inputFingerprint": "ee2610bbc604ad2d5af5efa13cf5246dd6d9913f805fba7ed909ba6056875a1b",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "renders": {
+    "latest": {
+      "id": "c5630e16-db02-4cb7-950d-12c91cb54422",
+      "completedAt": 1796153052701,
+      "output": "/Users/mike/Desktop/PULTEC/Logo/Pultec logo animado.mp4",
+      "status": "completed",
+      "revision": "3a49a18c-03ee-4f9a-91db-a223be193ec3"
+    },
+    "retainedRevisions": [
+      "3a49a18c-03ee-4f9a-91db-a223be193ec3"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}

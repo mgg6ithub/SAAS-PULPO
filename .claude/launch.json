@@ -1,0 +1,51 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "landing",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8099",
+        "--directory",
+        "landing"
+      ],
+      "port": 8099
+    },
+    {
+      "name": "app-industrial",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "app/tool/vivo.py",
+        "--industrial"
+      ],
+      "port": 8081
+    },
+    {
+      "name": "app-release",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8002",
+        "--directory",
+        "/private/tmp/claude-501/-Users-mike-Desktop-PULTEC/1c1df129-ded0-4cd0-b077-fa5ee7add9fb/scratchpad/web_release"
+      ],
+      "port": 8002
+    },
+    {
+      "name": "app-local",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "app/tool/vivo.py",
+        "--industrial"
+      ],
+      "port": 8000,
+      "env": {
+        "PUERTO": "8000"
+      },
+      "autoPort": false
+    }
+  ]
+}
