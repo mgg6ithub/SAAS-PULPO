@@ -13,8 +13,26 @@ import '../plataforma_io.dart' if (dart.library.js_interop) '../plataforma_web.d
 import '../theme.dart';
 import '../widgets.dart';
 
+/// Un PDF por revisar: qué se ve arriba, cómo se llama el archivo, lo que se puede retocar y cómo se genera.
+class RevisionPdf {
+  final String titulo, archivo, nombreDescripcion, nombreCuerpo;
+  final EdicionPdf edicion;
+  final Future<Uint8List> Function(EdicionPdf) generar;
+  final bool conMaterial;
+  const RevisionPdf({
+    required this.titulo,
+    required this.archivo,
+    required this.edicion,
+    required this.generar,
+    this.nombreDescripcion = 'Descripción',
+    this.nombreCuerpo = 'Trabajo realizado',
+    this.conMaterial = false,
+  });
+}
+
 /// Antes de descargar un PDF: a la izquierda se ve tal cual saldrá; a la derecha se retocan sus textos y fotos.
-/// Lo retocado solo cambia el PDF, no la orden ni la incidencia guardadas.
+/// Lo retocado solo cambia el PDF, no la orden ni la incidencia guardadas. Con [total] y [cargar], Anterior y
+/// Siguiente pasan a los PDF de al lado (p. ej. el parte de la OT siguiente) sin cerrar la vista.
 Future<void> revisarPdf(
   BuildContext context, {
   required String titulo,
@@ -24,170 +42,144 @@ Future<void> revisarPdf(
   String nombreDescripcion = 'Descripción',
   String nombreCuerpo = 'Trabajo realizado',
   bool conMaterial = false,
+  int indice = 0,
+  int total = 1,
+  Future<RevisionPdf?> Function(int)? cargar,
 }) => showDialog(
   context: context,
   barrierColor: P.velo(),
   builder: (_) => _RevisarPdf(
-    titulo: titulo,
-    archivo: archivo,
-    e: edicion,
-    generar: generar,
-    nombreDescripcion: nombreDescripcion,
-    nombreCuerpo: nombreCuerpo,
-    conMaterial: conMaterial,
+    RevisionPdf(
+      titulo: titulo,
+      archivo: archivo,
+      edicion: edicion,
+      generar: generar,
+      nombreDescripcion: nombreDescripcion,
+      nombreCuerpo: nombreCuerpo,
+      conMaterial: conMaterial,
+    ),
+    indice: indice,
+    total: total,
+    cargar: cargar,
   ),
 );
 
 class _RevisarPdf extends StatefulWidget {
-  final String titulo, archivo, nombreDescripcion, nombreCuerpo;
-  final EdicionPdf e;
-  final Future<Uint8List> Function(EdicionPdf) generar;
-  final bool conMaterial;
-  const _RevisarPdf({
-    required this.titulo,
-    required this.archivo,
-    required this.e,
-    required this.generar,
-    required this.nombreDescripcion,
-    required this.nombreCuerpo,
-    required this.conMaterial,
-  });
+  final RevisionPdf inicial;
+  final int indice, total;
+  final Future<RevisionPdf?> Function(int)? cargar;
+  const _RevisarPdf(this.inicial, {required this.indice, required this.total, this.cargar});
 
   @override
   State<_RevisarPdf> createState() => _RevisarPdfState();
 }
 
 class _RevisarPdfState extends State<_RevisarPdf> {
-  late final titulo = TextEditingController(text: widget.e.titulo);
-  late final descripcion = TextEditingController(text: widget.e.descripcion);
-  late final cuerpo = TextEditingController(text: widget.e.cuerpo);
-  late final material = TextEditingController(text: widget.e.material);
-  late final notas = TextEditingController(text: widget.e.notas);
-  List<Uint8List> paginas = [];
+  late RevisionPdf r = widget.inicial;
+  late int indice = widget.indice;
+  final titulo = TextEditingController(), descripcion = TextEditingController(), cuerpo = TextEditingController();
+  final material = TextEditingController(), notas = TextEditingController();
+  final _repintar = Repintar();
+  bool descargando = false, leyendo = false, pasando = false;
 
-  /// Tamaño de cada página al 100 % (en píxeles lógicos).
-  List<Size> tamanos = [];
-  bool descargando = false, leyendo = false, fallo = false, imprimiendo = false;
-
-  /// Panel de retoques a la derecha; sin él, el PDF ocupa toda la pantalla.
-  bool panel = true;
-
-  /// 0 = al ancho del visor, 1 = página entera, null = zoom puesto a mano ([zoom]).
-  int? ajuste = 0;
-  int ultimoAjuste = 0;
-  double zoom = 1;
-  static const _dpi = 144.0, _relleno = 24.0, _hueco = 16.0, _zoomMin = .25, _zoomMax = 4.0;
-  final _scroll = ScrollController(), _lado = ScrollController();
-  final _actual = ValueNotifier(0), _porcentaje = ValueNotifier(100);
-  Size _visor = Size.zero;
-  Timer? _espera;
-  int _version = 0;
+  List<TextEditingController> get _campos => [titulo, descripcion, cuerpo, material, notas];
 
   @override
   void initState() {
     super.initState();
-    for (final c in [titulo, descripcion, cuerpo, material, notas]) {
-      c.addListener(_cambio);
+    _rellenar();
+    for (final c in _campos) {
+      c.addListener(_repintar.pedir);
     }
-    _scroll.addListener(_alDesplazar);
-    _pintar();
   }
 
   @override
   void dispose() {
-    _espera?.cancel();
-    _scroll.dispose();
-    _lado.dispose();
-    _actual.dispose();
-    _porcentaje.dispose();
-    for (final c in [titulo, descripcion, cuerpo, material, notas]) {
+    for (final c in _campos) {
       c.dispose();
     }
+    _repintar.dispose();
     super.dispose();
   }
 
-  /// Al escribir, la vista previa se rehace cuando se deja de teclear un momento.
-  void _cambio() {
-    _espera?.cancel();
-    _espera = Timer(const Duration(milliseconds: 450), _pintar);
+  void _rellenar() {
+    final e = r.edicion;
+    titulo.text = e.titulo;
+    descripcion.text = e.descripcion;
+    cuerpo.text = e.cuerpo;
+    material.text = e.material;
+    notas.text = e.notas;
   }
 
-  void _volcar() => widget.e
+  void _volcar() => r.edicion
     ..titulo = titulo.text.trim()
     ..descripcion = descripcion.text.trim()
     ..cuerpo = cuerpo.text.trim()
     ..material = material.text.trim()
     ..notas = notas.text.trim();
 
-  Future<void> _pintar() async {
-    final v = ++_version;
+  Future<Uint8List> _generar() {
     _volcar();
+    return r.generar(r.edicion);
+  }
+
+  Future<void> _ir(int n) async {
+    final cargar = widget.cargar;
+    if (cargar == null || pasando || n < 0 || n >= widget.total) return;
+    setState(() => pasando = true);
+    RevisionPdf? siguiente;
     try {
-      final bytes = await widget.generar(widget.e);
-      final pags = <Uint8List>[];
-      final tams = <Size>[];
-      await for (final p in Printing.raster(bytes, dpi: _dpi)) {
-        pags.add(await p.toPng());
-        tams.add(Size(p.width * 96 / _dpi, p.height * 96 / _dpi));
-      }
-      if (mounted && v == _version) {
-        setState(() {
-          paginas = pags;
-          tamanos = tams;
-          fallo = false;
-        });
-      }
+      siguiente = await cargar(n);
     } catch (err) {
-      debugPrint('Pultec: no se pudo pintar la vista previa del PDF: $err');
-      if (mounted && v == _version) setState(() => fallo = true);
+      debugPrint('Pultec: no se pudo abrir el PDF de al lado: $err');
     }
+    if (!mounted) return;
+    setState(() {
+      pasando = false;
+      if (siguiente != null) {
+        r = siguiente;
+        indice = n;
+      }
+    });
+    if (siguiente == null) return avisoAbajo(context, 'No se ha podido abrir');
+    _rellenar();
+    _repintar.ya();
   }
 
   Future<void> _fotos() async {
-    final r = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true, withData: true);
-    if (r == null || !mounted) return;
+    final res = await FilePicker.platform.pickFiles(type: FileType.image, allowMultiple: true, withData: true);
+    if (res == null || !mounted) return;
     setState(() => leyendo = true);
     try {
-      for (final f in r.files) {
-        if (f.bytes != null) widget.e.fotos.add(await comprimirFoto(f.bytes!));
+      for (final f in res.files) {
+        if (f.bytes != null) r.edicion.fotos.add(await comprimirFoto(f.bytes!));
       }
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(duration: Duration(seconds: 6), content: Text('No se pudo leer la foto.')));
-      }
+      if (mounted) avisoAbajo(context, 'No se pudo leer la foto.');
     }
     if (!mounted) return;
     setState(() => leyendo = false);
-    _pintar();
+    _repintar.ya();
   }
 
   void _quitarFoto(int n) {
-    setState(() => widget.e.fotos.removeAt(n));
-    _pintar();
+    setState(() => r.edicion.fotos.removeAt(n));
+    _repintar.ya();
   }
 
   Future<void> _descargar() async {
     if (descargando || leyendo) return;
     setState(() => descargando = true);
-    _volcar();
     try {
-      await descargar(await widget.generar(widget.e), widget.archivo, 'application/pdf');
-      if (mounted) Navigator.pop(context);
+      await descargar(await _generar(), r.archivo, 'application/pdf');
+      // Revisando varios, se queda abierta para seguir con el siguiente.
+      if (mounted && widget.total <= 1) return Navigator.pop(context);
+      if (mounted) avisoAbajo(context, 'PDF descargado');
     } catch (err) {
       debugPrint('Pultec: no se pudo crear el PDF: $err');
-      if (mounted) {
-        setState(() => descargando = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            duration: const Duration(seconds: 6),
-            behavior: SnackBarBehavior.floating,
-            width: 360,
-            content: Text('No se pudo crear el PDF'),
-          ),
-        );
-      }
+      if (mounted) avisoAbajo(context, 'No se pudo crear el PDF');
     }
+    if (mounted) setState(() => descargando = false);
   }
 
   /// Foto con una X arriba a la derecha para quitarla del PDF.
@@ -198,7 +190,7 @@ class _RevisarPdfState extends State<_RevisarPdf> {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(P.radio),
-          child: Image.memory(widget.e.fotos[n], width: 84, height: 84, fit: BoxFit.cover),
+          child: Image.memory(r.edicion.fotos[n], width: 84, height: 84, fit: BoxFit.cover),
         ),
         Positioned(
           top: 4,
@@ -223,6 +215,207 @@ class _RevisarPdfState extends State<_RevisarPdf> {
     ),
   );
 
+  Widget _formulario() => VentanaFormulario(
+    key: ValueKey(indice),
+    incrustada: true,
+    sinCabecera: true,
+    sinPie: true,
+    titulo: r.titulo,
+    onGuardar: _descargar,
+    campos: [
+      Bloque('Encabezado', primero: true, [
+        campo('Título', titulo),
+        campo(r.nombreDescripcion, descripcion, lineas: 3),
+      ]),
+      Bloque(r.nombreCuerpo, [
+        campo(r.nombreCuerpo, cuerpo, lineas: 4),
+        if (r.conMaterial) campo('Material y repuestos', material, lineas: 2),
+      ]),
+      Bloque('Notas', descripcion: 'Se añaden al final del PDF.', [
+        campo('Notas', notas, lineas: 3, hint: 'Opcional'),
+      ]),
+      Bloque('Fotos', [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (var n = 0; n < r.edicion.fotos.length; n++) _foto(n),
+            BotonAccion(
+              leyendo ? 'Leyendo…' : 'Añadir fotos',
+              icono: Icons.add_a_photo_outlined,
+              onPressed: () {
+                if (!leyendo && !descargando) _fotos();
+              },
+            ),
+          ],
+        ),
+      ]),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => VisorPdf(
+    titulo: r.titulo,
+    subtitulo: r.archivo,
+    archivo: r.archivo,
+    generar: _generar,
+    repintar: _repintar,
+    indice: indice,
+    total: widget.total,
+    onIr: widget.cargar == null ? null : _ir,
+    panel: _formulario(),
+    principal: BotonPrimario(
+      descargando ? 'Descargando…' : 'Descargar PDF',
+      icono: Icons.download_rounded,
+      conIcono: true,
+      onPressed: _descargar,
+    ),
+  );
+}
+
+/// Avisa al [VisorPdf] de que rehaga la vista previa: [pedir] espera a que se deje de teclear; [ya], al momento.
+class Repintar extends ChangeNotifier {
+  Timer? _espera;
+  bool inmediato = false;
+
+  void pedir() {
+    _espera?.cancel();
+    _espera = Timer(const Duration(milliseconds: 450), () {
+      inmediato = false;
+      notifyListeners();
+    });
+  }
+
+  void ya() {
+    _espera?.cancel();
+    inmediato = true;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    super.dispose();
+  }
+}
+
+/// Vista de un PDF a pantalla completa: arriba el título, Anterior y Siguiente (si hay varios), imprimir, pantalla
+/// grande, [acciones], [principal] y cerrar; a la izquierda el PDF con páginas, zoom y ajuste; a la derecha [panel].
+/// La usan la revisión de PDF de OT e incidencias y la revisión de partes de trabajo.
+class VisorPdf extends StatefulWidget {
+  final String titulo, subtitulo, archivo;
+  final Future<Uint8List> Function() generar;
+  final Listenable? repintar;
+  final Widget? panel, principal;
+  final List<Widget> acciones;
+
+  /// Posición en la lista que se revisa y cuántos hay; con [onIr], Anterior y Siguiente.
+  final int indice, total;
+  final ValueChanged<int>? onIr;
+
+  /// Al cerrar (por defecto, se cierra la ventana).
+  final VoidCallback? onCerrar;
+  const VisorPdf({
+    super.key,
+    required this.titulo,
+    required this.subtitulo,
+    required this.archivo,
+    required this.generar,
+    this.repintar,
+    this.panel,
+    this.principal,
+    this.acciones = const [],
+    this.indice = 0,
+    this.total = 1,
+    this.onIr,
+    this.onCerrar,
+  });
+
+  @override
+  State<VisorPdf> createState() => _VisorPdfState();
+}
+
+class _VisorPdfState extends State<VisorPdf> {
+  List<Uint8List> paginas = [];
+
+  /// Tamaño de cada página al 100 % (en píxeles lógicos).
+  List<Size> tamanos = [];
+  bool fallo = false, imprimiendo = false;
+
+  /// Panel de la derecha; sin él, el PDF ocupa toda la pantalla.
+  bool panel = true;
+
+  /// 0 = al ancho del visor, 1 = página entera, null = zoom puesto a mano ([zoom]).
+  int? ajuste = 0;
+  int ultimoAjuste = 0;
+  double zoom = 1;
+  int _version = 0;
+  static const _dpi = 144.0, _relleno = 24.0, _hueco = 16.0, _zoomMin = .25, _zoomMax = 4.0;
+  final _scroll = ScrollController(), _lado = ScrollController();
+  final _actual = ValueNotifier(0), _porcentaje = ValueNotifier(100);
+  Size _visor = Size.zero;
+
+  bool get _varios => widget.onIr != null && widget.total > 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_alDesplazar);
+    widget.repintar?.addListener(_pintar);
+    _pintar();
+  }
+
+  @override
+  void didUpdateWidget(VisorPdf old) {
+    super.didUpdateWidget(old);
+    if (old.repintar != widget.repintar) {
+      old.repintar?.removeListener(_pintar);
+      widget.repintar?.addListener(_pintar);
+    }
+    // Otro PDF de la lista: se empieza por arriba.
+    if (old.indice != widget.indice && _scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  @override
+  void dispose() {
+    widget.repintar?.removeListener(_pintar);
+    _scroll.dispose();
+    _lado.dispose();
+    _actual.dispose();
+    _porcentaje.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pintar() async {
+    final v = ++_version;
+    try {
+      final bytes = await widget.generar();
+      final pags = <Uint8List>[];
+      final tams = <Size>[];
+      await for (final p in Printing.raster(bytes, dpi: _dpi)) {
+        pags.add(await p.toPng());
+        tams.add(Size(p.width * 96 / _dpi, p.height * 96 / _dpi));
+      }
+      if (mounted && v == _version) {
+        setState(() {
+          paginas = pags;
+          tamanos = tams;
+          fallo = false;
+        });
+      }
+    } catch (err) {
+      debugPrint('Pultec: no se pudo pintar la vista previa del PDF: $err');
+      if (mounted && v == _version) setState(() => fallo = true);
+    }
+  }
+
+  void _cerrar() => widget.onCerrar != null ? widget.onCerrar!() : Navigator.pop(context);
+
+  void _ir(int n) {
+    if (!_varios || n < 0 || n >= widget.total) return;
+    widget.onIr!(n);
+  }
+
   /// Al desplazar, el contador de páginas sigue a la que ocupa el tercio de arriba del visor.
   void _alDesplazar() {
     if (tamanos.isEmpty) return;
@@ -237,7 +430,7 @@ class _RevisarPdfState extends State<_RevisarPdf> {
     _actual.value = n;
   }
 
-  void _irA(int n) {
+  void _irPagina(int n) {
     if (!_scroll.hasClients || n < 0 || n >= tamanos.length) return;
     final e = _escala;
     var y = 0.0;
@@ -270,11 +463,10 @@ class _RevisarPdfState extends State<_RevisarPdf> {
   });
 
   Future<void> _imprimir() async {
-    if (imprimiendo || leyendo) return;
+    if (imprimiendo) return;
     setState(() => imprimiendo = true);
-    _volcar();
     try {
-      final bytes = await widget.generar(widget.e);
+      final bytes = await widget.generar();
       await Printing.layoutPdf(name: widget.archivo, onLayout: (_) async => bytes);
     } catch (err) {
       debugPrint('Pultec: no se pudo imprimir el PDF: $err');
@@ -283,7 +475,8 @@ class _RevisarPdfState extends State<_RevisarPdf> {
     if (mounted) setState(() => imprimiendo = false);
   }
 
-  /// Barra de arriba: título y archivo a la izquierda; imprimir, pantalla grande, descargar y cerrar a la derecha.
+  /// Barra de arriba: título a la izquierda; Anterior y Siguiente, imprimir, pantalla grande, las acciones, la
+  /// principal y cerrar a la derecha.
   Widget _barra() => Container(
     height: 64,
     padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -305,7 +498,7 @@ class _RevisarPdfState extends State<_RevisarPdf> {
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               Text(
-                widget.archivo,
+                _varios ? '${widget.subtitulo}   ${widget.indice + 1} de ${widget.total}' : widget.subtitulo,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(color: P.textoSuave),
@@ -314,30 +507,45 @@ class _RevisarPdfState extends State<_RevisarPdf> {
           ),
         ),
         const SizedBox(width: 12),
+        if (_varios) ...[
+          BotonAccion(
+            'Anterior',
+            icono: Icons.chevron_left_rounded,
+            tooltip: 'Anterior (←)',
+            onPressed: () => _ir(widget.indice - 1),
+          ),
+          const SizedBox(width: 8),
+          BotonAccion(
+            'Siguiente',
+            icono: Icons.chevron_right_rounded,
+            tooltip: 'Siguiente (→)',
+            onPressed: () => _ir(widget.indice + 1),
+          ),
+          const SizedBox(width: 16),
+        ],
         BotonAccion(
           imprimiendo ? 'Preparando…' : 'Imprimir',
           icono: Icons.print_outlined,
           tooltip: 'Imprimir (Ctrl P)',
+          soloIcono: true,
           onPressed: _imprimir,
         ),
-        const SizedBox(width: 8),
-        BotonAccion(
-          panel ? 'Pantalla grande' : 'Editar',
-          icono: panel ? Icons.open_in_full_rounded : Icons.edit_outlined,
-          tooltip: panel ? 'Ver solo el PDF (F)' : 'Retocar textos y fotos (F)',
-          onPressed: () => setState(() => panel = !panel),
-        ),
-        const SizedBox(width: 8),
-        BotonPrimario(
-          descargando ? 'Descargando…' : 'Descargar PDF',
-          icono: Icons.download_rounded,
-          conIcono: true,
-          onPressed: _descargar,
-        ),
+        if (widget.panel != null) ...[
+          const SizedBox(width: 8),
+          BotonAccion(
+            panel ? 'Pantalla grande' : 'Editar',
+            icono: panel ? Icons.open_in_full_rounded : Icons.edit_outlined,
+            tooltip: panel ? 'Ver solo el PDF (F)' : 'Volver a editar (F)',
+            soloIcono: true,
+            onPressed: () => setState(() => panel = !panel),
+          ),
+        ],
+        for (final a in widget.acciones) ...[const SizedBox(width: 8), a],
+        if (widget.principal != null) ...[const SizedBox(width: 8), widget.principal!],
         const SizedBox(width: 8),
         IconButton(
           tooltip: 'Cerrar (Esc)',
-          onPressed: () => Navigator.pop(context),
+          onPressed: _cerrar,
           icon: Icon(CupertinoIcons.xmark, size: 19, color: P.textoSuave),
         ),
       ],
@@ -353,9 +561,9 @@ class _RevisarPdfState extends State<_RevisarPdf> {
         children: [
           BotonAccion(
             'Página anterior',
-            icono: Icons.chevron_left_rounded,
+            icono: Icons.keyboard_arrow_up_rounded,
             soloIcono: true,
-            onPressed: () => _irA(_actual.value - 1),
+            onPressed: () => _irPagina(_actual.value - 1),
           ),
           SizedBox(
             width: 64,
@@ -370,9 +578,9 @@ class _RevisarPdfState extends State<_RevisarPdf> {
           ),
           BotonAccion(
             'Página siguiente',
-            icono: Icons.chevron_right_rounded,
+            icono: Icons.keyboard_arrow_down_rounded,
             soloIcono: true,
-            onPressed: () => _irA(_actual.value + 1),
+            onPressed: () => _irPagina(_actual.value + 1),
           ),
           const Spacer(),
           BotonAccion('Alejar (Ctrl −)', icono: Icons.remove_rounded, soloIcono: true, onPressed: () => _zoom(1 / 1.2)),
@@ -463,46 +671,14 @@ class _RevisarPdfState extends State<_RevisarPdf> {
     ),
   );
 
-  Widget _formulario() => VentanaFormulario(
-    incrustada: true,
-    sinCabecera: true,
-    sinPie: true,
-    titulo: widget.titulo,
-    onGuardar: _descargar,
-    campos: [
-      Bloque('Encabezado', primero: true, [
-        campo('Título', titulo),
-        campo(widget.nombreDescripcion, descripcion, lineas: 3),
-      ]),
-      Bloque(widget.nombreCuerpo, [
-        campo(widget.nombreCuerpo, cuerpo, lineas: 4),
-        if (widget.conMaterial) campo('Material y repuestos', material, lineas: 2),
-      ]),
-      Bloque('Notas', descripcion: 'Se añaden al final del PDF.', [campo('Notas', notas, lineas: 3, hint: 'Opcional')]),
-      Bloque('Fotos', [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var n = 0; n < widget.e.fotos.length; n++) _foto(n),
-            BotonAccion(
-              leyendo ? 'Leyendo…' : 'Añadir fotos',
-              icono: Icons.add_a_photo_outlined,
-              onPressed: () {
-                if (!leyendo && !descargando) _fotos();
-              },
-            ),
-          ],
-        ),
-      ]),
-    ],
-  );
+  /// Teclas sueltas (F, flechas) solo si no se está escribiendo en un campo.
+  bool get _escribiendo => FocusManager.instance.primaryFocus?.context?.widget is EditableText;
 
   @override
   Widget build(BuildContext context) {
     final pantalla = MediaQuery.sizeOf(context);
     final ancho = pantalla.width > 980;
-    final form = _formulario();
+    final form = widget.panel;
     return Dialog.fullscreen(
       backgroundColor: P.superficie,
       child: CallbackShortcuts(
@@ -518,24 +694,29 @@ class _RevisarPdfState extends State<_RevisarPdf> {
         child: Focus(
           autofocus: true,
           onKeyEvent: (_, k) {
-            // F alterna la pantalla grande, salvo escribiendo en un campo.
-            if (k is KeyDownEvent &&
-                k.logicalKey == LogicalKeyboardKey.keyF &&
-                FocusManager.instance.primaryFocus?.context?.widget is! EditableText) {
+            if (k is! KeyDownEvent || _escribiendo) return KeyEventResult.ignored;
+            if (k.logicalKey == LogicalKeyboardKey.keyF && form != null) {
               setState(() => panel = !panel);
-              return KeyEventResult.handled;
+            } else if (k.logicalKey == LogicalKeyboardKey.arrowLeft && _varios) {
+              _ir(widget.indice - 1);
+            } else if (k.logicalKey == LogicalKeyboardKey.arrowRight && _varios) {
+              _ir(widget.indice + 1);
+            } else {
+              return KeyEventResult.ignored;
             }
-            return KeyEventResult.ignored;
+            return KeyEventResult.handled;
           },
           child: Column(
             children: [
               _barra(),
               Expanded(
-                child: ancho
+                child: form == null
+                    ? _vistaPrevia()
+                    : ancho
                     ? Row(
                         children: [
                           Expanded(child: _vistaPrevia()),
-                          // El panel de retoques se desliza hacia fuera en pantalla grande.
+                          // El panel se desliza hacia fuera en pantalla grande.
                           AnimatedContainer(
                             duration: const Duration(milliseconds: 260),
                             curve: Curves.easeOutCubic,

@@ -25,7 +25,7 @@ import 'industrial/gravedad.dart' show resultadoOt;
 import 'industrial/incidencia.dart';
 import 'industrial/mantenimientos.dart' show dondeEs;
 import 'industrial/planes.dart' show horasRestantesPlan, proximoPlan, raizActivo;
-import 'screens/vista_previa_pdf.dart' show revisarPdf;
+import 'screens/vista_previa_pdf.dart' show RevisionPdf, revisarPdf;
 
 /// Informe de un trabajo hecho por un trabajador. Con sesión vive en la tabla `informes` y sus fotos en Storage;
 /// sin sesión (demo), en memoria con las fotos en base64.
@@ -479,26 +479,51 @@ class EdicionPdf {
 
 String _nombreArchivo(String texto) => '${texto.replaceAll(RegExp(r'[^\w áéíóúñÁÉÍÓÚÑ-]'), '')}.pdf';
 
-/// Revisa el parte en PDF (vista previa editable) y lo descarga, para mandárselo al cliente.
+/// Revisa el parte en PDF (vista previa editable) y lo descarga, para mandárselo al cliente. Anterior y Siguiente
+/// pasan a los partes de las otras OT hechas, de la más reciente a la más antigua.
 Future<void> descargarInformePdf(BuildContext context, Informe i, Tarea t, {String? archivo}) async {
-  final e = EdicionPdf(
+  final r = await _revisionOt(i, t, archivo: archivo);
+  if (!context.mounted) return;
+  final hechas = archivo == null ? _otsConParte() : <Tarea>[t];
+  final indice = max(0, hechas.indexWhere((x) => x.id == t.id));
+  await revisarPdf(
+    context,
+    titulo: r.titulo,
+    archivo: r.archivo,
+    edicion: r.edicion,
+    nombreCuerpo: r.nombreCuerpo,
+    conMaterial: r.conMaterial,
+    generar: r.generar,
+    indice: indice,
+    total: hechas.isEmpty ? 1 : hechas.length,
+    cargar: hechas.length < 2
+        ? null
+        : (n) async {
+            final ot = hechas[n];
+            final parte = (await informes.cargar(ot.id)).firstOrNull;
+            return parte == null ? null : _revisionOt(parte, ot);
+          },
+  );
+}
+
+/// OT ya hechas (con parte), de la más reciente a la más antigua: las que se recorren al revisar sus PDF.
+List<Tarea> _otsConParte() =>
+    store.tareas.where((t) => !t.esPlantilla && t.ultimo != null && t.estado == EstadoTrabajo.realizado).toList()
+      ..sort((a, b) => b.ultimo!.compareTo(a.ultimo!));
+
+Future<RevisionPdf> _revisionOt(Informe i, Tarea t, {String? archivo}) async => RevisionPdf(
+  titulo: industrial ? 'Parte de orden de trabajo' : m('Parte de trabajo'),
+  archivo: archivo ?? _nombreArchivo('Parte ${t.nombre} ${fecha(i.cuando)}'),
+  edicion: EdicionPdf(
     titulo: t.nombre,
     descripcion: t.descripcion,
     cuerpo: i.notas,
     material: i.material,
     fotos: await Future.wait(i.fotos.map(bytesFoto)),
-  );
-  if (!context.mounted) return;
-  await revisarPdf(
-    context,
-    titulo: industrial ? 'Parte de orden de trabajo' : m('Parte de trabajo'),
-    archivo: archivo ?? _nombreArchivo('Parte ${t.nombre} ${fecha(i.cuando)}'),
-    edicion: e,
-    nombreCuerpo: 'Trabajo realizado',
-    conMaterial: true,
-    generar: (e) => informePdf(i, t, e: e),
-  );
-}
+  ),
+  conMaterial: true,
+  generar: (e) => informePdf(i, t, e: e),
+);
 
 /// El informe en PDF, como plantilla profesional: cabecera con el logo y la empresa, número y fecha; bloques
 /// con la orden y el activo; ejecución con el resultado en color; trabajo, material, fotos y firmas; pie con página.
