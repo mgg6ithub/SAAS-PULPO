@@ -15,6 +15,8 @@ En desarrollo se trabaja SIEMPRE contra la Supabase local (`./entorno.sh arranca
   borrar o editar migraciones que ya están en producción, ni `--force`/`repair` sin que el usuario lo pida.
 - No se sube nada sin mostrar antes el plan (dry run) y sin un «sí» explícito del usuario en este turno
   («súbelo a main» cuenta como «sí» si no hay nada destructivo; ver paso 5).
+- Nada de pagos en producción hasta que el usuario lo diga: no desplegar `crear-pago`, `portal-pago`,
+  `sincronizar-pago` ni `stripe-webhook`, ni poner secretos de Stripe (siguen en desarrollo).
 - Las claves (token de acceso, contraseña de la base) las pone el usuario en su terminal; no se escriben en el repo.
 
 ## Pasos
