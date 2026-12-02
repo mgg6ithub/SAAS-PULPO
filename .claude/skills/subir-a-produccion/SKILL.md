@@ -13,7 +13,8 @@ En desarrollo se trabaja SIEMPRE contra la Supabase local (`./entorno.sh arranca
   Nada de cambios a mano en el panel de producción.
 - Nunca: `supabase db reset --linked`, cargar `supabase/seed.sql` en producción, `db push --include-seed`,
   borrar o editar migraciones que ya están en producción, ni `--force`/`repair` sin que el usuario lo pida.
-- No se sube nada sin mostrar antes el plan (dry run) y sin un «sí» explícito del usuario en este turno.
+- No se sube nada sin mostrar antes el plan (dry run) y sin un «sí» explícito del usuario en este turno
+  («súbelo a main» cuenta como «sí» si no hay nada destructivo; ver paso 5).
 - Las claves (token de acceso, contraseña de la base) las pone el usuario en su terminal; no se escriben en el repo.
 
 ## Pasos
@@ -36,4 +37,6 @@ En desarrollo se trabaja SIEMPRE contra la Supabase local (`./entorno.sh arranca
    Los secretos nuevos de las funciones (p. ej. claves de Stripe en modo real) los pone el usuario con
    `supabase secrets set`.
 7. **Verificar.** `supabase migration list --linked`: local y remoto coinciden. Contar al usuario qué se ha
-   subido y qué queda pendiente (p. ej. publicar la web con `app/tool/build_pages.sh`).
+   subido y qué queda pendiente.
+8. **Push a main** (si lo pidió): ahora sí, `git push` a `main`; el hook pre-push vuelve a comprobar las migraciones
+   y Cloudflare Pages publica la web (app.pultec.io) automáticamente con ese push.
