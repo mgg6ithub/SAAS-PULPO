@@ -148,8 +148,7 @@ const conTema = (url) => {
   }));
 })();
 
-// Entrada: el pulpo (icono mejorado) cae y rebota, saca los tentáculos uno a uno meciéndose, parpadea y vuela a su
-// sitio en la barra. El pulpo lo monta y dibuja assets/entrada-pulpo.js (el mismo que la app web).
+// Entrada: el pulpo (icono mejorado) aparece en grande, parpadea y vuela a su sitio en la barra. El pulpo lo monta y dibuja assets/entrada-pulpo.js (el mismo que la app web).
 // Un clic, una tecla o la rueda la saltan. Sin movimiento reducido no se monta (html.intro lo pone el <head>).
 (() => {
   const root = document.documentElement;
@@ -172,17 +171,17 @@ const conTema = (url) => {
   const saltar = () => { anims.forEach((x) => x.finish()); terminar(); };
   ["click", "keydown", "wheel", "touchstart"].forEach((e) => addEventListener(e, saltar, { passive: true }));
 
-  // 1-4. Cabeza, tentáculos y parpadeo: fotograma a fotograma hasta el vuelo.
+  // 1-2. Aparece y parpadea: fotograma a fotograma hasta el vuelo.
   const inicio = performance.now();
   const paso = (ahora) => {
     if (fin) return;
     const t = ahora - inicio;
-    pulpo.dibujar(Math.min(t, 2050));
-    if (t < 2050) requestAnimationFrame(paso);
+    pulpo.dibujar(Math.min(t, 1200));
+    if (t < 1200) requestAnimationFrame(paso);
   };
   requestAnimationFrame(paso);
 
-  // 5. Vuela a la barra (mismo SVG y mismo viewBox que el logo de arriba) y la capa se desvanece.
+  // 3. Vuela a la barra (mismo SVG y mismo viewBox que el logo de arriba) y la capa se desvanece.
   setTimeout(() => {
     if (fin) return;
     const de = svg.getBoundingClientRect();
@@ -198,5 +197,5 @@ const conTema = (url) => {
     a(capa, [{ backgroundColor: getComputedStyle(capa).backgroundColor }, { backgroundColor: "transparent" }],
       { duration: 500, delay: 250, easing: "ease-out" }).finished.then(() => {}, () => {});
     setTimeout(terminar, 760);
-  }, 2050);
+  }, 1200);
 })();

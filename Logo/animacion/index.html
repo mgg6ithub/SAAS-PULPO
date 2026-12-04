@@ -9,23 +9,25 @@
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f7f6fb; }
       #root { position: absolute; inset: 0; background: var(--fondo, #f7f6fb); }
-      #pulpo { position: absolute; left: 610px; top: 190px; width: 700px; height: 700px; }
+      #pulpo { position: absolute; left: 710px; top: 290px; width: 500px; height: 500px; }
       #pulpo svg { width: 100%; height: 100%; overflow: visible; }
     </style>
   </head>
   <body>
-    <!-- Entrada del pulpo (icono mejorado), sin destellos: la dibuja assets/entrada-pulpo.js, la misma que la landing
-         (landing/assets/) y la app web (app/web/). Primero la cabeza, después los tentáculos doblándose como en el agua. -->
-    <div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="1920" data-height="1080" data-var-fondo="#f7f6fb">
+    <!-- Entrada del pulpo (icono mejorado): aparece en grande, parpadea y se va arriba a la izquierda.
+         Lo dibuja assets/entrada-pulpo.js, el mismo que la landing (landing/assets/) y la app web (app/web/). -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="2.5" data-width="1920" data-height="1080" data-var-fondo="#f7f6fb">
       <div id="pulpo" data-layout-allow-overflow></div>
     </div>
     <script>
       window.__timelines = window.__timelines || {};
-      const pulpo = window.pulpoEntrada(document.getElementById("pulpo"));
+      const caja = document.getElementById("pulpo");
+      const pulpo = window.pulpoEntrada(caja);
       const reloj = { ms: 0 };
       const tl = gsap.timeline({ paused: true });
-      tl.to(reloj, { ms: 2050, duration: 2.05, ease: "none", onUpdate: () => pulpo.dibujar(reloj.ms) }, 0)
-        .to(reloj, { ms: 2050, duration: 0.95 }, 2.05); // reposo
+      tl.to(reloj, { ms: 1200, duration: 1.2, ease: "none", onUpdate: () => pulpo.dibujar(reloj.ms) }, 0)
+        // Del centro arriba a la izquierda (logo de la barra: 60 px en 40,30).
+        .to(caja, { x: 40 + 30 - 960, y: 30 + 30 - 540, scale: 60 / 500, duration: 0.75, ease: "power3.inOut" }, 1.2);
       window.__timelines["main"] = tl;
     </script>
   </body>

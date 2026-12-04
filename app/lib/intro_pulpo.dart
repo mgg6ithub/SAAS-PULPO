@@ -30,7 +30,7 @@ class LogoBarra extends StatelessWidget {
   );
 }
 
-/// Entrada al entrar en la app: todo en blanco, el pulpo (icono mejorado) cae grande en el centro, saca los tentáculos,
+/// Entrada al entrar en la app: todo en blanco, el pulpo (icono mejorado) aparece grande en el centro,
 /// parpadea y vuela al logo de la barra mientras el blanco se desvanece. El pulpo es HTML/SVG (`web/entrada-pulpo.js`,
 /// el mismo que la landing); solo en web. Un clic, una tecla o la rueda la saltan; con «reducir movimiento» no sale.
 class IntroPulpo extends StatefulWidget {
@@ -42,8 +42,8 @@ class IntroPulpo extends StatefulWidget {
 }
 
 class _IntroPulpoState extends State<IntroPulpo> with SingleTickerProviderStateMixin {
-  static const _vuelo = 2050.0, _total = 2810.0;
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2810));
+  static const _vuelo = 1200.0, _total = 1960.0;
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1960));
   void Function(double t)? _dibujar;
   Rect? _destino;
   bool _fin = false;
@@ -123,7 +123,7 @@ class _IntroPulpoState extends State<IntroPulpo> with SingleTickerProviderStateM
 
     // Fondo: se desvanece durante el vuelo.
     final fondo = P.superficie;
-    final alfa = 1 - _salida.transform(_tramo(t, 2300, 500));
+    final alfa = 1 - _salida.transform(_tramo(t, 1450, 500));
 
     // El pulpo HTML lleva el mismo encuadre que assets/pultec.png.
     final ancho = min(260.0, size.width * .52);
