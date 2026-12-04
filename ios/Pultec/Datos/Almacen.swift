@@ -58,17 +58,7 @@ final class Almacen {
         await abrirEmpresa()
     }
 
-    func registrarse(correo: String, contrasena: String) async throws {
-        try await nube.registrarse(correo: correo, contrasena: contrasena)
-        await abrirEmpresa()
-    }
-
     func recuperar(correo: String) async throws { try await nube.recuperar(correo: correo) }
-
-    func entrarConVuelta(_ url: URL) async throws {
-        try await nube.entrarConVuelta(url)
-        await abrirEmpresa()
-    }
 
     func salir() async {
         refresco?.cancel()
@@ -83,15 +73,11 @@ final class Almacen {
         fase = .cargando
         do {
             correo = await nube.correo ?? ""
-            let r = try await nube.rpc("entrar", ["p_codigo": NSNull(), "p_marca": Configuracion.marca])
-            let fila = (r as? [[String: Any]])?.first ?? (r as? [String: Any]) ?? [:]
             guard let usuario = await nube.usuarioId else { throw ErrorNube(mensaje: "Sin sesión.") }
             let miembros = try await nube.filas("miembros",
                 "select=empresa_id,rol,trabajador_id,empresas!inner(nombre,marca)&usuario_id=eq.\(usuario)&empresas.marca=eq.\(Configuracion.marca)")
-            let elegida = fila["empresa"] as? String
-            guard let m = miembros.first(where: { $0["empresa_id"] as? String == elegida })
-                    ?? miembros.first(where: { $0["rol"] as? String == "admin" }) ?? miembros.first else {
-                throw ErrorNube(mensaje: "Esta cuenta no tiene empresa en Pultec.")
+            guard let m = miembros.first(where: { $0["rol"] as? String == "admin" }) ?? miembros.first else {
+                throw ErrorNube(mensaje: "Esta cuenta aún no pertenece a una empresa de Pultec. Si te han invitado, acepta primero la invitación.")
             }
             empresaId = m["empresa_id"] as? String ?? ""
             esAdmin = (m["rol"] as? String) == "admin"
@@ -533,13 +519,6 @@ final class Almacen {
 
     func borrarAvisoCorreo(_ id: String) async {
         await intentar { try await nube.borrar("avisos_correo", "id=eq.\(id)") }
-    }
-
-    /// Plan de la empresa: («Premium», «Activo», fin del periodo) o Básico.
-    func planEmpresa() async -> (nombre: String, estado: String?, fin: Date?) {
-        let r = try? await nube.filas("suscripciones", "select=plan,estado,fin_periodo&empresa_id=eq.\(empresaId)")
-        guard let x = r?.first, (x["plan"] as? String) == "premium" else { return ("Básico", nil, nil) }
-        return ("Premium", x["estado"] as? String, Fechas.instante(x["fin_periodo"]))
     }
 
     func renombrarEmpresa(_ nombre: String) async {

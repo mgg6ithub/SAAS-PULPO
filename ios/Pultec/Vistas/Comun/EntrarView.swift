@@ -1,15 +1,11 @@
 import SwiftUI
-import AuthenticationServices
 
-/// «Entra en Pultec»: correo y contraseña, crear cuenta y recuperar contraseña.
+/// Acceso y recuperación de contraseña para cuentas existentes.
 struct EntrarView: View {
     @Environment(Almacen.self) private var almacen
-    @Environment(\.paleta) private var paleta
-    @Environment(\.webAuthenticationSession) private var webAuth
     @State private var correo = ""
     @State private var contrasena = ""
     @State private var ver = false
-    @State private var creando = false
     @State private var trabajando = false
     @State private var error: String?
     @State private var recuperado = false
@@ -26,18 +22,8 @@ struct EntrarView: View {
                     .clipShape(.rect(cornerRadius: 18, style: .continuous))
                     .padding(.top, 48)
                 VStack(spacing: 6) {
-                    Text(creando ? "Crea tu cuenta" : "Entra en Pultec").font(.system(size: 28, weight: .bold))
-                    Text("Tus mantenimientos, en piloto automático.").font(.app(.subheadline)).foregroundStyle(.secondary)
-                }
-                VStack(spacing: 10) {
-                    botonProveedor("apple", "Continuar con Apple", "apple.logo")
-                    botonProveedor("google", "Continuar con Google", "g.circle")
-                    HStack {
-                        Rectangle().frame(height: 1).foregroundStyle(.quaternary)
-                        Text("o con tu correo").font(.app(.caption)).foregroundStyle(.secondary).fixedSize()
-                        Rectangle().frame(height: 1).foregroundStyle(.quaternary)
-                    }
-                    .padding(.vertical, 6)
+                    Text("Entra en Pultec").font(.system(size: 28, weight: .bold))
+                    Text("Usa tu cuenta de empresa.").font(.app(.subheadline)).foregroundStyle(.secondary)
                 }
                 VStack(spacing: 12) {
                     TextField("Correo", text: $correo)
@@ -51,7 +37,7 @@ struct EntrarView: View {
                             if ver { TextField("Contraseña", text: $contrasena) }
                             else { SecureField("Contraseña", text: $contrasena) }
                         }
-                        .textContentType(creando ? .newPassword : .password)
+                        .textContentType(.password)
                         .focused($foco, equals: .contrasena).submitLabel(.go)
                         .onSubmit(entrar)
                         Button { ver.toggle() } label: { Image(systemName: ver ? "eye.slash" : "eye") }
@@ -68,7 +54,7 @@ struct EntrarView: View {
                 Button(action: entrar) {
                     Group {
                         if trabajando { ProgressView().tint(.white) }
-                        else { Text(creando ? "Crear cuenta" : "Entrar").font(.app(.body, .semibold)) }
+                        else { Text("Entrar").font(.app(.body, .semibold)) }
                     }
                     .frame(maxWidth: .infinity, minHeight: 30)
                 }
@@ -76,21 +62,13 @@ struct EntrarView: View {
                 .controlSize(.large)
                 .disabled(!valido || trabajando)
 
-                VStack(spacing: 12) {
-                    HStack(spacing: 4) {
-                        Text(creando ? "¿Ya tienes cuenta?" : "¿No tienes cuenta?").foregroundStyle(.secondary)
-                        Button(creando ? "Entra" : "Crea una") { withAnimation { creando.toggle(); error = nil } }
-                    }
-                    if !creando {
-                        Button(recuperado ? "Te hemos enviado un correo" : "¿Has olvidado la contraseña?") {
-                            Task {
-                                do { try await almacen.recuperar(correo: correo); recuperado = true }
-                                catch { self.error = String(localized: "Escribe tu correo para recuperarla.") }
-                            }
-                        }
-                        .disabled(recuperado)
+                Button(recuperado ? "Te hemos enviado un correo" : "¿Has olvidado la contraseña?") {
+                    Task {
+                        do { try await almacen.recuperar(correo: correo); recuperado = true }
+                        catch { self.error = String(localized: "Escribe tu correo para recuperarla.") }
                     }
                 }
+                .disabled(recuperado)
                 .font(.app(.subheadline))
             }
             .padding(.horizontal, 24)
@@ -101,35 +79,13 @@ struct EntrarView: View {
         .fondoTema()
     }
 
-    private func botonProveedor(_ proveedor: String, _ titulo: LocalizedStringKey, _ icono: String) -> some View {
-        Button {
-            Task {
-                error = nil
-                do {
-                    let vuelta = try await webAuth.authenticate(using: Nube.urlOAuth(proveedor), callbackURLScheme: "pultec",
-                                                                preferredBrowserSession: .ephemeral)
-                    try await almacen.entrarConVuelta(vuelta)
-                } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
-                    // Lo cerró el usuario: nada.
-                } catch {
-                    self.error = error.localizedDescription
-                }
-            }
-        } label: {
-            Label(titulo, systemImage: icono).font(.app(.body, .semibold)).frame(maxWidth: .infinity, minHeight: 30)
-        }
-        .buttonStyle(.glass)
-        .controlSize(.large)
-    }
-
     private func entrar() {
         guard valido, !trabajando else { return }
         trabajando = true
         error = nil
         Task {
             do {
-                if creando { try await almacen.registrarse(correo: correo, contrasena: contrasena) }
-                else { try await almacen.entrar(correo: correo, contrasena: contrasena) }
+                try await almacen.entrar(correo: correo, contrasena: contrasena)
             } catch {
                 self.error = error.localizedDescription
             }
