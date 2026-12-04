@@ -86,6 +86,9 @@ flutter:
     - assets/planta.jpg
     - assets/iconos/
     - assets/videos/pultec-animacione.mp4
+    - assets/videos/entrada-claro.mp4
+    - assets/videos/entrada-oscuro.mp4
+    - assets/videos/entrada-oscuro-gris.mp4
 
   # To add assets to your application, add an assets section, like this:
   # assets:
