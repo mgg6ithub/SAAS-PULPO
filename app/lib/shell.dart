@@ -821,11 +821,11 @@ class _BarraState extends State<_Barra> {
                     const SizedBox(height: 10),
                   ] else
                     const SizedBox(height: 18),
-                  // De momento sin selector de empresa (planta) encima de Crear.
-                  // if (store.nube != null) ...[
-                  //   SelectorEmpresa(compacto: iconos, escala: escala),
-                  //   SizedBox(height: iconos ? 8 : 10),
-                  // ],
+                  // Selector de empresa encima de Crear: cambiar entre las empresas de la cuenta.
+                  if (store.nube != null) ...[
+                    SelectorEmpresa(compacto: iconos, escala: escala),
+                    SizedBox(height: iconos ? 8 : 10),
+                  ],
                   _BotonCrear(compacto: iconos, menu: widget.crear),
                   SizedBox(height: iconos ? 10 : 14),
                   _menu(vencidas),
