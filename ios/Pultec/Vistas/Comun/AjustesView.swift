@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ajustes generales: Cuenta, Plan, Automatizaciones, Apariencia, Empresa y Vista de técnico.
+/// Ajustes generales: Cuenta, Automatizaciones, Apariencia, Empresa y Vista de técnico.
 struct AjustesView: View {
     @Environment(Almacen.self) private var almacen
     @Environment(AppEstado.self) private var estado
@@ -23,7 +23,6 @@ struct AjustesView: View {
                 }
                 Section("Empresa") {
                     NavigationLink { EmpresaAjustes() } label: { Label("Empresa", systemImage: "building.2") }
-                    NavigationLink { PlanAjustes() } label: { Label("Plan", systemImage: "rosette") }
                     NavigationLink { AutomatizacionesAjustes() } label: { Label("Automatizaciones", systemImage: "bolt") }
                     NavigationLink { ExportarView() } label: { Label("Datos", systemImage: "arrow.up.arrow.down") }
                 }
@@ -36,12 +35,6 @@ struct AjustesView: View {
                     Button { verComo = true } label: { Label("Vista de técnico", systemImage: "person.badge.key") }
                 } footer: { Text("Así verá Pultec cada técnico en su móvil.") }
                 Section {
-                    Link(destination: URL(string: Configuracion.web)!) {
-                        HStack(spacing: 5) {
-                            Text("Web de Pultec")
-                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold)).accessibilityHidden(true)
-                        }
-                    }
                     Button("Cerrar sesión", role: .destructive) { salir = true }
                 } footer: {
                     Text("Pultec \(Bundle.main.versionCompleta)").frame(maxWidth: .infinity).padding(.top, 8)
@@ -119,34 +112,6 @@ private struct EmpresaAjustes: View {
                 }
             }
         }
-    }
-}
-
-private struct PlanAjustes: View {
-    @Environment(Almacen.self) private var almacen
-    @State private var plan: (nombre: String, estado: String?, fin: Date?)?
-
-    var body: some View {
-        ListaRelieve {
-            Section {
-                if let plan {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(plan.nombre).font(.app(.headline))
-                            if plan.nombre == "Premium" { Text("49 € al mes + IVA").font(.app(.subheadline)).foregroundStyle(.secondary) }
-                            if let fin = plan.fin { Text("Se renueva el \(Fechas.corta(fin))").font(.app(.caption)).foregroundStyle(.secondary) }
-                        }
-                        Spacer()
-                        if plan.estado == "active" { Insignia(texto: "Activo", color: .pVerde) }
-                    }
-                } else {
-                    ProgressView()
-                }
-            } footer: { Text("El plan y las facturas se gestionan en la web de Pultec.") }
-        }
-        .fondoTema()
-        .navigationTitle("Plan")
-        .task { plan = await almacen.planEmpresa() }
     }
 }
 
