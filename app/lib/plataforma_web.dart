@@ -87,6 +87,6 @@ Widget pulpoEntrada(void Function(void Function(double t) dibujar) alMontar) => 
       ..width = '100%'
       ..height = '100%'
       ..overflow = 'visible';
-    alMontar(p.dibujar);
+    alMontar((t) => p.dibujar(t));
   },
 );
