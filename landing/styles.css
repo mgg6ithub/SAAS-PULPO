@@ -342,13 +342,8 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   .js .reveal { opacity: 1; transform: none; transition: none; }
 }
 
-/* ─────────── Entrada del pulpo (solo con html.intro; main.js la anima y la quita) ─────────── */
+/* ─────────── Entrada del pulpo (solo con html.intro; assets/entrada-pulpo.js y main.js la animan y la quitan) ─────────── */
 .intro-pulpo { display: none; }
 html.intro .intro-pulpo { display: grid; place-items: center; position: fixed; inset: 0; z-index: 1000; background: var(--color-paper); cursor: pointer; }
 html.intro .nav .brand img { visibility: hidden; }
 .intro-pulpo svg { width: min(260px, 52vw); height: auto; overflow: visible; will-change: transform; }
-.intro-pulpo svg * { transform-box: fill-box; }
-.intro-pulpo__cuerpo { transform-origin: 50% 100%; opacity: 0; }
-.intro-pulpo__salen, .intro-pulpo__reflejo, .intro-pulpo__ojos circle { transform-origin: center; }
-.intro-pulpo__salen { transform: scale(.05); }
-.intro-pulpo__reflejo { opacity: 0; }

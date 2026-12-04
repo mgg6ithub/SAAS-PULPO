@@ -148,19 +148,15 @@ const conTema = (url) => {
   }));
 })();
 
-// Entrada: el pulpo (icono mejorado, SVG por capas) cae y rebota, saca los tentáculos, le cruza un brillo,
-// guiña y vuela a su sitio en la barra. Misma coreografía que la composición de HyperFrames (Logo/animacion).
+// Entrada: el pulpo (icono mejorado) cae y rebota, saca los tentáculos uno a uno meciéndose, parpadea y vuela a su
+// sitio en la barra. El pulpo lo monta y dibuja assets/entrada-pulpo.js (el mismo que la app web).
 // Un clic, una tecla o la rueda la saltan. Sin movimiento reducido no se monta (html.intro lo pone el <head>).
 (() => {
   const root = document.documentElement;
   const capa = document.getElementById("intro-pulpo");
-  if (!capa || !root.classList.contains("intro")) return;
-  const svg = capa.querySelector("svg");
-  const cuerpo = capa.querySelector(".intro-pulpo__cuerpo");
-  const salen = capa.querySelector(".intro-pulpo__salen");
-  const luz = capa.querySelector(".intro-pulpo__luz");
-  const reflejo = capa.querySelector(".intro-pulpo__reflejo");
-  const ojos = capa.querySelectorAll(".intro-pulpo__ojos circle");
+  if (!capa || !root.classList.contains("intro") || !window.pulpoEntrada) return;
+  const pulpo = window.pulpoEntrada(capa);
+  const svg = pulpo.svg;
   const destino = document.querySelector(".nav .brand img");
   const anims = [];
   const a = (el, kf, op) => { const x = el.animate(kf, { fill: "both", ...op }); anims.push(x); return x; };
@@ -176,30 +172,15 @@ const conTema = (url) => {
   const saltar = () => { anims.forEach((x) => x.finish()); terminar(); };
   ["click", "keydown", "wheel", "touchstart"].forEach((e) => addEventListener(e, saltar, { passive: true }));
 
-  // 1. Cae y rebota (estira y aplasta); al salir los tentáculos da un segundo botecito de gelatina.
-  a(cuerpo, [
-    { opacity: 0, transform: "translateY(-120px) scale(.7, .9)" },
-    { opacity: 1, transform: "translateY(0) scale(1.1, .88)", offset: 0.3 },
-    { transform: "translateY(-12px) scale(.96, 1.05)", offset: 0.45 },
-    { transform: "none", offset: 0.6 },
-    { transform: "scale(1.04, .96)", offset: 0.8 },
-    { opacity: 1, transform: "none" },
-  ], { duration: 1250, easing: "ease-out" });
-
-  // 2. Los tentáculos salen desde el cuerpo hacia fuera (la máscara crece con borde suave).
-  a(salen, [{ transform: "scale(.05)" }, { transform: "scale(1)" }],
-    { duration: 800, delay: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
-
-  // 3. El brillo de la cabeza aparece y una franja de luz cruza el pulpo.
-  a(reflejo, [{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }],
-    { duration: 380, delay: 900, easing: "cubic-bezier(.34,1.56,.64,1)" });
-  a(luz, [{ transform: "translateX(0)" }, { transform: "translateX(1700px)" }],
-    { duration: 700, delay: 1000, easing: "cubic-bezier(.45,0,.25,1)" });
-
-  // 4. Parpadeo.
-  ojos.forEach((o) => a(o, [
-    { transform: "scaleY(1)" }, { transform: "scaleY(.1)", offset: 0.5 }, { transform: "scaleY(1)" },
-  ], { duration: 220, delay: 1550, easing: "ease-in-out" }));
+  // 1-4. Cabeza, tentáculos y parpadeo: fotograma a fotograma hasta el vuelo.
+  const inicio = performance.now();
+  const paso = (ahora) => {
+    if (fin) return;
+    const t = ahora - inicio;
+    pulpo.dibujar(Math.min(t, 2050));
+    if (t < 2050) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
 
   // 5. Vuela a la barra (mismo SVG y mismo viewBox que el logo de arriba) y la capa se desvanece.
   setTimeout(() => {

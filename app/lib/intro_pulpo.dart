@@ -2,8 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:video_player/video_player.dart';
+import 'package:flutter/foundation.dart';
 
+import 'plataforma_io.dart' if (dart.library.js_interop) 'plataforma_web.dart';
 import 'theme.dart';
 
 /// Mientras sale la entrada del pulpo: el logo de la barra se oculta (el pulpo vuela a su sitio) y la presentación
@@ -30,9 +31,8 @@ class LogoBarra extends StatelessWidget {
 }
 
 /// Entrada al entrar en la app: todo en blanco, el pulpo (icono mejorado) cae grande en el centro, saca los tentáculos,
-/// parpadea y vuela al logo de la barra mientras el blanco se desvanece. Hasta el vuelo es un vídeo hecho con
-/// HyperFrames (`Logo/animacion-app/`, uno por color de fondo); el vuelo, el mismo icono en imagen fija. Un clic, una
-/// tecla o la rueda la saltan; con «reducir movimiento» no sale.
+/// parpadea y vuela al logo de la barra mientras el blanco se desvanece. El pulpo es HTML/SVG (`web/entrada-pulpo.js`,
+/// el mismo que la landing); solo en web. Un clic, una tecla o la rueda la saltan; con «reducir movimiento» no sale.
 class IntroPulpo extends StatefulWidget {
   final VoidCallback onFin;
   const IntroPulpo({super.key, required this.onFin});
@@ -41,19 +41,12 @@ class IntroPulpo extends StatefulWidget {
   State<IntroPulpo> createState() => _IntroPulpoState();
 }
 
-/// Vídeo de la entrada con el fondo de la superficie actual (claro, oscuro o el oscuro de la vista sin mejorar).
-String _videoEntrada() => switch (P.superficie.toARGB32()) {
-  0xFF1A1922 => 'assets/videos/entrada-oscuro.mp4',
-  0xFFFFFFFF => 'assets/videos/entrada-claro.mp4',
-  _ => 'assets/videos/entrada-oscuro-gris.mp4',
-};
-
 class _IntroPulpoState extends State<IntroPulpo> with SingleTickerProviderStateMixin {
   static const _vuelo = 2050.0, _total = 2810.0;
   late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2810));
-  late final _video = VideoPlayerController.asset(_videoEntrada());
+  void Function(double t)? _dibujar;
   Rect? _destino;
-  bool _fin = false, _listo = false;
+  bool _fin = false;
 
   @override
   void initState() {
@@ -62,14 +55,17 @@ class _IntroPulpoState extends State<IntroPulpo> with SingleTickerProviderStateM
     _c.addListener(() {
       if (_destino == null && _c.value * _total >= _vuelo) _destino = _medirDestino();
     });
-    // Arranca cuando el vídeo está listo; si no carga en 3 s, se salta la entrada.
-    _video.setVolume(0);
-    _video.initialize().timeout(const Duration(seconds: 3)).then((_) {
-      if (_fin || !mounted) return;
-      setState(() => _listo = true);
-      _video.play();
-      _c.forward().whenComplete(_terminar);
-    }, onError: (_) => _terminar());
+    // Arranca cuando el pulpo HTML está montado; fuera de la web, o si no se monta en 3 s, no hay entrada.
+    if (!kIsWeb) WidgetsBinding.instance.addPostFrameCallback((_) => _terminar());
+    Future.delayed(const Duration(seconds: 3), () {
+      if (_dibujar == null) _terminar();
+    });
+  }
+
+  void _montado(void Function(double t) dibujar) {
+    if (_fin || !mounted) return;
+    _dibujar = dibujar;
+    _c.forward().whenComplete(_terminar);
   }
 
   @override
@@ -103,7 +99,6 @@ class _IntroPulpoState extends State<IntroPulpo> with SingleTickerProviderStateM
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_tecla);
     _c.dispose();
-    _video.dispose();
     super.dispose();
   }
 
@@ -120,14 +115,17 @@ class _IntroPulpoState extends State<IntroPulpo> with SingleTickerProviderStateM
     ),
   );
 
+  late final Widget _pulpo = pulpoEntrada(_montado);
+
   Widget _pintar(Size size) {
     final t = _c.value * _total; // ms
+    _dibujar?.call(min(t, _vuelo));
 
     // Fondo: se desvanece durante el vuelo.
     final fondo = P.superficie;
     final alfa = 1 - _salida.transform(_tramo(t, 2300, 500));
 
-    // El vídeo y la imagen llevan el mismo encuadre que assets/pultec.png.
+    // El pulpo HTML lleva el mismo encuadre que assets/pultec.png.
     final ancho = min(260.0, size.width * .52);
     final centro = size.center(Offset.zero);
 
@@ -148,18 +146,16 @@ class _IntroPulpoState extends State<IntroPulpo> with SingleTickerProviderStateM
 
     return Stack(
       children: [
-        Positioned.fill(child: ColoredBox(color: fondo.withValues(alpha: fondo.a * alfa))),
-        if (_listo)
-          Positioned.fromRect(
-            rect: Rect.fromCenter(center: centro, width: ancho, height: ancho),
-            child: Transform.translate(
-              offset: Offset(tx, ty),
-              child: Transform.scale(
-                scale: s,
-                child: t < _vuelo ? VideoPlayer(_video) : LogoPultec(size: ancho),
-              ),
-            ),
+        Positioned.fill(
+          child: ColoredBox(color: fondo.withValues(alpha: fondo.a * alfa)),
+        ),
+        Positioned.fromRect(
+          rect: Rect.fromCenter(center: centro, width: ancho, height: ancho),
+          child: Transform.translate(
+            offset: Offset(tx, ty),
+            child: Transform.scale(scale: s, child: _pulpo),
           ),
+        ),
       ],
     );
   }
