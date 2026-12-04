@@ -1,8 +1,8 @@
 // Entrada del pulpo (icono mejorado, Logo/Muestras/nuevo icono mejorado.svg) en HTML/SVG, para la landing y la app web.
-// La cabeza cae y rebota (0-0,7 s), los tentáculos salen uno a uno de dentro hacia fuera desde 0,45 s y se mecen como en el
-// agua, parpadeo a 1,45 s; en 1,95 s queda el icono entero en reposo. El vuelo al logo de la barra lo hace quien lo usa.
+// Primero la cabeza cae y rebota (0-0,7 s); desde 0,52 s los tentáculos salen uno a uno de dentro hacia fuera y se doblan
+// con una onda, como en el agua; parpadeo a 1,45 s; en 1,95 s queda el icono entero en reposo. Sin destellos. El vuelo al logo de la barra lo hace quien lo usa.
 // Uso: const p = pulpoEntrada(contenedor); p.dibujar(ms) en cada fotograma; p.svg es el <svg> (mismo encuadre que el icono).
-// La misma copia en app/web/entrada-pulpo.js y landing/assets/entrada-pulpo.js: si se cambia una, copiar a la otra.
+// La misma copia en app/web/, landing/assets/ y Logo/animacion/assets/ (composición HyperFrames): si se cambia una, copiar a las otras.
 (() => {
   const SVG = `<svg viewBox="34 70 1120 1120">
         <defs>
@@ -35,13 +35,13 @@
  </linearGradient>
  <linearGradient id="ep-armFadeL" gradientUnits="userSpaceOnUse" x1="318" y1="660" x2="454" y2="635"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
  <linearGradient id="ep-armFadeR" gradientUnits="userSpaceOnUse" x1="872" y1="660" x2="735" y2="635"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient>
- <mask id="ep-fadeL" maskUnits="userSpaceOnUse" x="90" y="490" width="460" height="330" style="mask-type:luminance"><rect x="90" y="490" width="460" height="330" fill="url(#ep-armFadeL)"/></mask>
- <mask id="ep-fadeR" maskUnits="userSpaceOnUse" x="650" y="490" width="460" height="330" style="mask-type:luminance"><rect x="650" y="490" width="460" height="330" fill="url(#ep-armFadeR)"/></mask>
+ <mask id="ep-fadeL" maskUnits="userSpaceOnUse" x="0" y="350" width="560" height="560" style="mask-type:luminance"><rect x="0" y="350" width="560" height="560" fill="url(#ep-armFadeL)"/></mask>
+ <mask id="ep-fadeR" maskUnits="userSpaceOnUse" x="640" y="350" width="560" height="560" style="mask-type:luminance"><rect x="640" y="350" width="560" height="560" fill="url(#ep-armFadeR)"/></mask>
  <radialGradient id="ep-curlShadowL" gradientUnits="userSpaceOnUse" cx="327" cy="968" r="50"><stop stop-color="#5e21bf" stop-opacity=".33"/><stop offset="1" stop-color="#5e21bf" stop-opacity="0"/></radialGradient>
  <radialGradient id="ep-curlShadowR" gradientUnits="userSpaceOnUse" cx="845" cy="971" r="51"><stop stop-color="#5e21bf" stop-opacity=".4"/><stop offset="1" stop-color="#5e21bf" stop-opacity="0"/></radialGradient>
  <linearGradient id="ep-gloss" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f9e9fc"/><stop offset="1" stop-color="#e4c9f8"/></linearGradient>
 <linearGradient id="ep-lowerFade" gradientUnits="userSpaceOnUse" x1="0" y1="655" x2="0" y2="755"><stop stop-color="black"/><stop offset="1" stop-color="white"/></linearGradient>
-<mask id="ep-lowerMask" maskUnits="userSpaceOnUse" x="90" y="620" width="1010" height="560"><rect x="90" y="620" width="1010" height="560" fill="url(#ep-lowerFade)"/></mask>
+<mask id="ep-lowerMask" maskUnits="userSpaceOnUse" x="0" y="620" width="1200" height="700"><rect x="0" y="620" width="1200" height="700" fill="url(#ep-lowerFade)"/></mask>
 
 <mask id="ep-reg-la" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="1250"><polygon points="34,470 594,470 594,690 520,690 470,620 430,661 408,730 347,768 267,784 34,790" fill="#fff" stroke="#fff" stroke-width="30" stroke-linejoin="round" filter="url(#ep-difumina)"/></mask>
 <mask id="ep-reg-ra" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="1250"><polygon points="1154,470 594,470 594,690 668,690 718,620 758,661 780,730 841,768 907,783 1154,790" fill="#fff" stroke="#fff" stroke-width="30" stroke-linejoin="round" filter="url(#ep-difumina)"/></mask>
@@ -114,35 +114,56 @@
       }
     }
   };
-  
-  // Tentáculos, de dentro hacia fuera (centro, de abajo, de los lados): base (giro y centro del círculo que los descubre), radio final, lado y gesto.
+
+  // Tentáculos, de dentro hacia fuera (centro, de abajo, de los lados): base (giro y centro del círculo que los descubre),
+  // radio final (= largo), lado y gesto: ritmo f, desfase, fuerza, onda k (cuántas curvas a lo largo) y cierre hacia el cuerpo.
   const tentaculos = [
-    { k: "md", x: 594, y: 780, r: 450, lado: -1, f: 7.4, fase: 0.0, amp: 1.0, cie: 0.5 },
-    { k: "ll", x: 470, y: 760, r: 460, lado: -1, f: 9.0, fase: 2.3, amp: 0.65, cie: 0.6 },
-    { k: "rl", x: 718, y: 760, r: 460, lado: 1, f: 6.3, fase: 4.1, amp: 1.15, cie: 0.85 },
-    { k: "la", x: 400, y: 620, r: 420, lado: -1, f: 8.2, fase: 1.2, amp: 0.8, cie: 1.15 },
-    { k: "ra", x: 788, y: 620, r: 420, lado: 1, f: 6.9, fase: 3.4, amp: 0.7, cie: 0.5 },
+    { k: "md", x: 594, y: 780, r: 450, lado: -1, f: 7.4, fase: 0.0, amp: 1.0, ko: 4.2, cie: 0.5 },
+    { k: "ll", x: 470, y: 760, r: 460, lado: -1, f: 9.0, fase: 2.3, amp: 0.8, ko: 3.6, cie: 0.8 },
+    { k: "rl", x: 718, y: 760, r: 460, lado: 1, f: 6.3, fase: 4.1, amp: 1.1, ko: 4.8, cie: 0.85 },
+    { k: "la", x: 400, y: 620, r: 420, lado: -1, f: 8.2, fase: 1.2, amp: 0.9, ko: 3.8, cie: 1.1 },
+    { k: "ra", x: 788, y: 620, r: 420, lado: 1, f: 6.9, fase: 3.4, amp: 0.85, ko: 4.4, cie: 0.9 },
   ];
   const QUIETO = 1950; // ms: todo en reposo, se muestra el icono entero (igual que assets/pultec.png).
 
+  // Cada tentáculo lleva su copia del dibujo y se dobla como en el agua (igual que la primera entrada): cada punto gira
+  // sobre la base tanto más cuanto más lejos está (w), con una onda que va de la base a la punta. Los trazos son M/C/Z
+  // absolutos: se guardan sus números y se rehacen en cada fotograma.
+  const trocear = (d) => { const p = d.match(/[A-Za-z]|-?\d*\.?\d+/g); return { p, n: p.map(Number) }; };
+  function doblar(q, g, t) {
+    const ms = t - g.retraso, s = Math.max(0, ms) / 1000, fin = QUIETO - g.retraso - 150;
+    const cierre = g.lado * -0.3 * g.cie * (1 - suave(ms / 1150)); // salen abiertos y se cierran hacia el cuerpo
+    const amp = 0.17 * g.amp * suave(ms / 220) * (1 - suave((ms - 250) / (fin - 250))); // la onda sube rápido y se apaga
+    const largo = 0.55 + 0.45 * rebote(tramo(t, g.retraso, 600)); // se estiran al salir
+    const mover = (x, y) => {
+      const dx = x - g.x, dy = y - g.y, w = Math.min(1, Math.hypot(dx, dy) / g.r);
+      const a = ms <= 0 ? 0 : w * (cierre + amp * Math.sin(s * g.f - w * g.ko + g.fase));
+      const c = Math.cos(a) * largo, sn = Math.sin(a) * largo;
+      return [g.x + dx * c - dy * sn, g.y + dx * sn + dy * c];
+    };
+    g.trazos.forEach(({ el, attr, p, n }) => {
+      const out = p.slice();
+      for (let i = 0, par = []; i < p.length; i++) {
+        if (isNaN(n[i])) continue;
+        par.push(i);
+        if (par.length === 2) { const [x, y] = mover(n[par[0]], n[par[1]]); out[par[0]] = x.toFixed(1); out[par[1]] = y.toFixed(1); par = []; }
+      }
+      el.setAttribute(attr, out.join(" "));
+    });
+    g.sombras.forEach(({ el, cx, cy }) => { const [x, y] = mover(cx, cy); el.setAttribute("cx", x); el.setAttribute("cy", y); });
+    q("c-" + g.k).setAttribute("r", g.r * 1.15 * rebote(tramo(t, g.retraso, 650)));
+  }
+
   function dibujar(q, t) {
-    // 1. La cabeza cae y rebota (estira y aplasta), con origen abajo en el centro.
+    // 1. Primero la cabeza: cae y rebota (estira y aplasta), con origen abajo en el centro.
     const c = fotogramas([[0, 0, -168, .6, .9], [.55, 1, 0, 1.12, .86], [.8, 1, -20, .95, 1.06], [1, 1, 0, 1, 1]], salida(tramo(t, 0, 700)));
     q("todo").setAttribute("opacity", c[0]);
     q("todo").setAttribute("transform", `translate(594 ${700 + c[1]}) scale(${c[2]} ${c[3]}) translate(-594 -700)`);
 
-    // 2. Tentáculos: salen uno a uno de dentro hacia fuera, alternando lados, y se mecen como en el agua.
-    tentaculos.forEach((g, n) => {
-      const retraso = 450 + n * 90, ms = t - retraso;
-      q("c-" + g.k).setAttribute("r", g.r * rebote(tramo(t, retraso, 650)));
-      const fin = QUIETO - retraso - 300;
-      const cierre = g.lado * -0.22 * g.cie * (1 - suave(ms / 1100));
-      const amp = 0.12 * g.amp * suave(ms / 250) * (1 - suave((ms - 300) / fin));
-      const ang = ms <= 0 ? 0 : 0.45 * (cierre + amp * Math.sin((ms / 1000) * g.f + g.fase)) * 180 / Math.PI;
-      q("g-" + g.k).setAttribute("transform", `rotate(${ang} ${g.x} ${g.y})`);
-    });
-    q("union").setAttribute("opacity", suave(tramo(t, 750, 300)));
+    // 2. Después los tentáculos: salen uno a uno de dentro hacia fuera, alternando lados, doblándose con una onda.
     const quieto = t >= QUIETO;
+    if (!quieto) q.tentaculos.forEach((g) => doblar(q, g, t));
+    q("union").setAttribute("opacity", suave(tramo(t, 700, 300)));
     q("piezas").style.display = quieto ? "none" : "";
     q("entero").style.display = quieto ? "" : "none";
 
@@ -151,11 +172,31 @@
     q("ojos").setAttribute("transform", `translate(0 493.7) scale(1 ${ojo}) translate(0 -493.7)`);
   }
 
-  
   window.pulpoEntrada = (contenedor) => {
     contenedor.innerHTML = SVG;
     const svg = contenedor.querySelector("svg");
     const q = (id) => contenedor.querySelector("#ep-" + id);
+    const NS = "http://www.w3.org/2000/svg";
+    const defs = svg.querySelector("defs");
+    // Una copia del dibujo (y de su silueta) por tentáculo, en lugar del <use>, para poder doblarla.
+    q.tentaculos = tentaculos.map((t, n) => {
+      const g = { ...t, retraso: 520 + n * 80, trazos: [], sombras: [] };
+      const clip = document.createElementNS(NS, "clipPath");
+      clip.id = "ep-sil-" + t.k;
+      const silueta = q("outline").cloneNode();
+      silueta.removeAttribute("id");
+      clip.appendChild(silueta);
+      defs.appendChild(clip);
+      const arte = q("arte").firstElementChild.cloneNode(true);
+      arte.setAttribute("clip-path", `url(#${clip.id})`);
+      const uso = q("g-" + t.k).querySelector("use");
+      uso.replaceWith(arte);
+      [silueta, ...arte.querySelectorAll("path")].forEach((el) => g.trazos.push({ el, attr: "d", ...trocear(el.getAttribute("d")) }));
+      const poli = q("reg-" + t.k).querySelector("polygon");
+      g.trazos.push({ el: poli, attr: "points", ...trocear(poli.getAttribute("points")) });
+      arte.querySelectorAll("ellipse").forEach((el) => g.sombras.push({ el, cx: +el.getAttribute("cx"), cy: +el.getAttribute("cy") }));
+      return g;
+    });
     dibujar(q, 0);
     return { svg, dibujar: (t) => dibujar(q, t) };
   };
