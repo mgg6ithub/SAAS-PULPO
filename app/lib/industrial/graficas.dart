@@ -438,7 +438,8 @@ Path curvaSuave(List<Offset> pts) {
   return p;
 }
 
-/// Anillo con sus partes en tonos del morado y la cifra principal en el centro; la leyenda, con barritas.
+/// Quesitos: cada parte es una porción en su tono del morado, que crece al entrar. Al lado, la cifra principal y
+/// la leyenda con su barrita del mismo tono, el valor y el porcentaje.
 class Anillo extends StatelessWidget {
   final List<(String, double)> partes;
   final String centro, nota;
@@ -447,32 +448,24 @@ class Anillo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = partes.fold(0.0, (a, p) => a + p.$2);
+    final colores = [for (var i = 0; i < partes.length; i++) tonoMorado(i, partes.length)];
     return EntradaGrafica(
       ms: 1000,
       builder: (v) => Row(
         children: [
           AspectRatio(
             aspectRatio: 1,
-            child: CustomPaint(
-              // Un solo color: la primera parte (lo principal) en morado sobre la pista; el resto, en la leyenda.
-              painter: _PintorAnillo(total <= 0 ? 0 : partes.first.$2 / total, v, P.morado, P.hover),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(centro, style: TextStyle(fontFamily: P.titulos, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.8)),
-                    Text(nota, style: TextStyle(fontSize: 12, color: P.textoSuave)),
-                  ],
-                ),
-              ),
-            ),
+            child: CustomPaint(painter: _PintorQuesitos([for (final p in partes) p.$2], colores, P.hover, P.superficie, v)),
           ),
-          const SizedBox(width: 20),
+          const SizedBox(width: 24),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Text(centro, style: TextStyle(fontFamily: P.titulos, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.8)),
+                Text(nota, style: TextStyle(fontSize: 12, color: P.textoSuave)),
+                const SizedBox(height: 16),
                 for (final (i, (nombre, valor)) in partes.indexed) ...[
                   if (i > 0) const SizedBox(height: 12),
                   Row(
@@ -480,18 +473,20 @@ class Anillo extends StatelessWidget {
                       Container(
                         width: 14,
                         height: 4,
-                        decoration: BoxDecoration(
-                          color: i == 0 ? P.morado : P.textoSuave.withValues(alpha: .35),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
+                        decoration: BoxDecoration(color: colores[i], borderRadius: BorderRadius.circular(2)),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: P.textoSuave)),
                       ),
-                      Text(
-                        total == 0 ? '0' : numCorto(valor),
-                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                      Text(numCorto(valor), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                      SizedBox(
+                        width: 48,
+                        child: Text(
+                          total <= 0 ? '' : '${(100 * valor / total).round()} %',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(fontSize: 12, color: P.textoSuave),
+                        ),
                       ),
                     ],
                   ),
@@ -505,29 +500,40 @@ class Anillo extends StatelessWidget {
   }
 }
 
-class _PintorAnillo extends CustomPainter {
-  /// Parte del anillo que se llena (0–1).
-  final double parte;
+class _PintorQuesitos extends CustomPainter {
+  final List<double> valores;
+  final List<Color> colores;
+  final Color vacio, separacion;
   final double v;
-  final Color color, pista;
-  _PintorAnillo(this.parte, this.v, this.color, this.pista);
+  _PintorQuesitos(this.valores, this.colores, this.vacio, this.separacion, this.v);
 
   @override
   void paint(Canvas canvas, Size s) {
-    const grosor = 16.0;
-    final r = Rect.fromCircle(center: s.center(Offset.zero), radius: min(s.width, s.height) / 2 - grosor / 2);
-    final base = Paint()
+    final c = s.center(Offset.zero);
+    final r = Rect.fromCircle(center: c, radius: min(s.width, s.height) / 2);
+    final total = valores.fold(0.0, (a, x) => a + x);
+    if (total <= 0) {
+      canvas.drawOval(r, Paint()..color = vacio);
+      return;
+    }
+    // Desde arriba, en el sentido del reloj; todo el círculo se abre al entrar.
+    var inicio = -pi / 2;
+    final borde = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = grosor
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(r, 0, 2 * pi, false, base..color = pista);
-    if (parte <= 0) return;
-    // Desde arriba, en el sentido del reloj; crece al entrar.
-    canvas.drawArc(r, -pi / 2, max(0.001, 2 * pi * parte.clamp(0.0, 1.0) * v), false, base..color = color);
+      ..strokeWidth = 3
+      ..strokeJoin = StrokeJoin.round
+      ..color = separacion;
+    for (final (i, x) in valores.indexed) {
+      if (x <= 0) continue;
+      final barrido = 2 * pi * x / total * v;
+      canvas.drawArc(r, inicio, barrido, true, Paint()..color = colores[i]);
+      if (x < total) canvas.drawArc(r, inicio, barrido, true, borde);
+      inicio += barrido;
+    }
   }
 
   @override
-  bool shouldRepaint(_PintorAnillo o) => o.v != v || o.parte != parte || o.color != color || o.pista != pista;
+  bool shouldRepaint(_PintorQuesitos o) => o.v != v || o.colores != colores || o.separacion != separacion || '${o.valores}' != '$valores';
 }
 
 /// Ranking en barras horizontales: nombre (con su avatar), barra redondeada sobre su pista y el valor. Cada

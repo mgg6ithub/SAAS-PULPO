@@ -252,7 +252,15 @@ class _ParGraficas extends StatelessWidget {
   );
 }
 
-/// Fila de la tabla de mantenimientos del activo: nombre, cada cuánto, último, próximo y hechos en el periodo.
+/// Activo del mantenimiento para la tabla: la máquina y, si es de un componente, también el componente.
+String activoDePlan(PlanMantenimiento p) {
+  final a = store.activo(p.activoId);
+  if (a == null) return '—';
+  final r = raizDe(a.id);
+  return r == null || r.id == a.id ? a.titulo : '${r.titulo} › ${a.titulo}';
+}
+
+/// Fila de la tabla de mantenimientos del activo: nombre, activo, cada cuánto, último, próximo y hechos en el periodo.
 class _FilaPlan extends StatelessWidget {
   final PlanMantenimiento? p;
   final int hechos;
@@ -274,6 +282,7 @@ class _FilaPlan extends StatelessWidget {
       child: Row(
         children: [
           Expanded(flex: 3, child: t(cab ? 'Mantenimiento' : p.nombre, negrita: !cab)),
+          Expanded(flex: 3, child: t(cab ? 'Activo' : activoDePlan(p))),
           Expanded(flex: 2, child: t(cab ? 'Cada' : p.cada.replaceAll(' · ', ', '))),
           SizedBox(width: 110, child: t(cab ? 'Último' : p.ultimo == null ? '—' : fecha(p.ultimo!))),
           SizedBox(
@@ -306,7 +315,8 @@ ResumenActivo resumenActivo(Activo? a, DateTime desde) {
   final rama = a == null ? {for (final x in store.activos) x.id} : store.ramaDe(a.id);
   final ots = [...store.tareas, ...store.subtareas].where((t) => !t.esPlantilla && rama.contains(t.activoId)).toList();
   final realizadas = otsRealizadas().where((r) => rama.contains(r.$2.activoId) && !r.$1.isBefore(desde)).toList();
-  final planes = store.planes.where((p) => rama.contains(p.activoId)).toList()..sort((x, y) => x.nombre.compareTo(y.nombre));
+  final planes = store.planes.where((p) => rama.contains(p.activoId)).toList()
+    ..sort((x, y) => '${x.nombre} ${activoDePlan(x)}'.compareTo('${y.nombre} ${activoDePlan(y)}'));
   return (
     hechas: realizadas.length,
     pendientes: ots.where(otPendiente).length,
