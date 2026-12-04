@@ -26,6 +26,7 @@ typedef Indicadores = ({
   double disponibilidad,
   int preventivas,
   int correctivas,
+  int criticas,
   double? cumplimiento,
 });
 
@@ -82,6 +83,7 @@ Indicadores indicadoresDe(Set<String>? rama, DateTime desde, int dias) {
     disponibilidad: (1 - parada / horas).clamp(0.0, 1.0),
     preventivas: preventivas,
     correctivas: correctivas,
+    criticas: hechas.where((r) => r.$2.tipoMantenimiento == TipoMantenimiento.correctivoCritico).length,
     cumplimiento: preventivas + vencidas == 0 ? null : preventivas / (preventivas + vencidas),
   );
 }
@@ -132,7 +134,12 @@ class IndicadoresPultec extends StatelessWidget {
           nota: 'Órdenes hechas en el periodo',
           alto: 190,
           child: Anillo(
-            [('Preventivo', g.preventivas.toDouble()), ('Correctivo', g.correctivas.toDouble())],
+            [
+              (TipoMantenimiento.preventivo.etiqueta, g.preventivas.toDouble()),
+              (TipoMantenimiento.correctivoNoCritico.etiqueta, (g.correctivas - g.criticas).toDouble()),
+              (TipoMantenimiento.correctivoCritico.etiqueta, g.criticas.toDouble()),
+            ],
+            colores: [for (final t in TipoMantenimiento.values) t.color],
             centro: g.preventivas + g.correctivas == 0 ? '—' : _pct(g.preventivas / (g.preventivas + g.correctivas)),
             nota: 'preventivo',
           ),

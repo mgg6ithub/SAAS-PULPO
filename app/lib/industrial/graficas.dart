@@ -6,7 +6,8 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Gráficas de Estadísticas: todas en la gama del morado (sin los colores de criticidad, que son de las órdenes),
+/// Gráficas de Estadísticas: en la gama del morado; los repartos por tipo o estado usan los colores de la app
+/// (criticidad: verde, ámbar y rojo; atrasadas e incidencias en rojo),
 /// pintadas con `CustomPaint` y con una entrada animada que se repite al cambiar sus datos de clave.
 
 /// Tono [i] de [n] del morado: del pleno al casi fondo, para segmentos y series.
@@ -146,7 +147,11 @@ class CifraGrafica extends StatelessWidget {
   final String? texto;
   final String sufijo;
   final List<double>? serie;
-  const CifraGrafica(this.etiqueta, {super.key, this.valor, this.texto, this.sufijo = '', this.serie});
+
+  /// Icono pequeño en su color junto a la etiqueta (atrasadas, incidencias…); sin él, solo la etiqueta.
+  final IconData? icono;
+  final Color? color;
+  const CifraGrafica(this.etiqueta, {super.key, this.valor, this.texto, this.sufijo = '', this.serie, this.icono, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -161,10 +166,17 @@ class CifraGrafica extends StatelessWidget {
         builder: (v) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _conAyuda(
-              // Entera, sin cortar: si no cabe en una línea, pasa a dos (la fila iguala el alto de las tarjetas).
-              Text(etiqueta, maxLines: 2, style: TextStyle(fontSize: 13, color: P.textoSuave, height: 1.3)),
-              ayuda != null,
+            Row(
+              children: [
+                if (icono != null) ...[Icon(icono, size: 16, color: color ?? P.morado), const SizedBox(width: 6)],
+                Flexible(
+                  child: _conAyuda(
+                    // Entera, sin cortar: si no cabe en una línea, pasa a dos (la fila iguala el alto de las tarjetas).
+                    Text(etiqueta, maxLines: 2, style: TextStyle(fontSize: 13, color: P.textoSuave, height: 1.3)),
+                    ayuda != null,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             SizedBox(
@@ -189,7 +201,7 @@ class CifraGrafica extends StatelessWidget {
                     Expanded(
                       child: SizedBox(
                         height: 30,
-                        child: CustomPaint(painter: _PintorLinea(serie!, P.morado, v, rejilla: null)),
+                        child: CustomPaint(painter: _PintorLinea(serie!, color ?? P.morado, v, rejilla: null)),
                       ),
                     ),
                   ],
@@ -438,17 +450,21 @@ Path curvaSuave(List<Offset> pts) {
   return p;
 }
 
-/// Quesitos: cada parte es una porción en su tono del morado, que crece al entrar. Al lado, la cifra principal y
+/// Quesitos: cada parte es una porción en su color ([colores]; si no, un tono del morado), que crece al entrar. Al lado, la cifra principal y
 /// la leyenda con su barrita del mismo tono, el valor y el porcentaje.
 class Anillo extends StatelessWidget {
   final List<(String, double)> partes;
   final String centro, nota;
-  const Anillo(this.partes, {super.key, required this.centro, required this.nota});
+
+  /// Color de cada parte (p. ej. los de la criticidad) e icono en la leyenda en lugar de la barrita.
+  final List<Color>? colores;
+  final List<IconData>? iconos;
+  const Anillo(this.partes, {super.key, required this.centro, required this.nota, this.colores, this.iconos});
 
   @override
   Widget build(BuildContext context) {
     final total = partes.fold(0.0, (a, p) => a + p.$2);
-    final colores = [for (var i = 0; i < partes.length; i++) tonoMorado(i, partes.length)];
+    final colores = this.colores ?? [for (var i = 0; i < partes.length; i++) tonoMorado(i, partes.length)];
     return EntradaGrafica(
       ms: 1000,
       builder: (v) => Row(
@@ -470,11 +486,14 @@ class Anillo extends StatelessWidget {
                   if (i > 0) const SizedBox(height: 12),
                   Row(
                     children: [
-                      Container(
-                        width: 14,
-                        height: 4,
-                        decoration: BoxDecoration(color: colores[i], borderRadius: BorderRadius.circular(2)),
-                      ),
+                      if (iconos != null)
+                        Icon(iconos![i], size: 16, color: colores[i])
+                      else
+                        Container(
+                          width: 14,
+                          height: 4,
+                          decoration: BoxDecoration(color: colores[i], borderRadius: BorderRadius.circular(2)),
+                        ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: P.textoSuave)),

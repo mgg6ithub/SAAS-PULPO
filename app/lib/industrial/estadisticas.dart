@@ -159,8 +159,8 @@ class _PorActivo extends StatelessWidget {
             children: [
               CifraGrafica('Hechas en el periodo', valor: r.hechas, serie: hechas),
               CifraGrafica('Pendientes', valor: r.pendientes),
-              CifraGrafica('Atrasadas', valor: r.atrasadas),
-              CifraGrafica('Incidencias', valor: r.incidencias.length, serie: incidencias),
+              CifraGrafica('Atrasadas', valor: r.atrasadas, icono: Icons.warning_amber_rounded, color: P.rojo),
+              CifraGrafica('Incidencias', valor: r.incidencias.length, serie: incidencias, icono: Icons.report_outlined, color: P.rojo),
               CifraGrafica('Con problema en el parte', valor: r.conProblema),
               CifraGrafica('Contador', texto: a == null ? '—' : contadorTexto(a).split(',').first),
             ],
@@ -179,6 +179,8 @@ class _PorActivo extends StatelessWidget {
             nota: 'Hechas en el periodo y pendientes ahora',
             child: Anillo(
               [('Hechas', r.hechas.toDouble()), ('Pendientes al día', (r.pendientes - r.atrasadas).toDouble()), ('Atrasadas', r.atrasadas.toDouble())],
+              colores: [P.verde, P.morado, P.rojo],
+              iconos: const [Icons.task_alt_rounded, Icons.schedule_rounded, Icons.warning_amber_rounded],
               centro: r.hechas + r.pendientes == 0 ? '—' : '${(100 * r.hechas / (r.hechas + r.pendientes)).round()} %',
               nota: 'hechas',
             ),
@@ -778,6 +780,8 @@ class _PorEquipo extends StatelessWidget {
           ],
           centro: '${todas.length}',
           nota: 'incidencias',
+          colores: [EstadoIncidencia.completada.color, EstadoIncidencia.abierta.color, P.textoSuave],
+          iconos: [EstadoIncidencia.completada.icono, EstadoIncidencia.abierta.icono, EstadoIncidencia.desestimada.icono],
         ),
       ),
     );
