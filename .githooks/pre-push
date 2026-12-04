@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Pultec: no deja hacer push a main si la base de PRODUCCIÓN no tiene todas las migraciones del repo.
+# Cloudflare publica la web en cuanto llega el push a main; sin esto, sale código nuevo con la base vieja.
+# Arreglo: lanzar la skill `subir-a-produccion` y repetir el push. Saltarlo (solo si se sabe lo que se hace): git push --no-verify
+set -uo pipefail
+
+a_main=false
+while read -r _ _ remoto _; do
+  [ "$remoto" = "refs/heads/main" ] && a_main=true
+done
+$a_main || exit 0
+
+cd "$(git rev-parse --show-toplevel)"
+echo "pre-push: comprobando migraciones en producción…"
+if ! salida=$(supabase db push --linked --dry-run 2>&1); then
+  echo "$salida" | tail -5
+  echo "⛔ pre-push: no se ha podido comprobar producción (¿supabase link hecho? ¿red?). Push cancelado."
+  exit 1
+fi
+if echo "$salida" | grep -q "Would push these migrations"; then
+  echo "$salida" | grep "•"
+  echo "⛔ pre-push: producción no tiene estas migraciones. Lanza la skill subir-a-produccion y repite el push."
+  exit 1
+fi
+echo "pre-push: producción al día."

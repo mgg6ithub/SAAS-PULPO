@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pultec · Mantenimiento industrial en piloto automático</title>
+  <title>Pultec | Mantenimiento industrial en piloto automático</title>
   <meta name="description" content="Pultec crea las órdenes de trabajo solas a partir de cada mantenimiento, las reparte entre tus técnicos y guarda el parte firmado de cada intervención. Software de mantenimiento industrial (GMAO) sencillo.">
   <meta name="theme-color" content="#6A2FF6">
-  <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="assets/pultec-icono.svg?v=2">
+  <link rel="icon" type="image/png" href="assets/favicon.png?v=2">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
 
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_ES">
-  <meta property="og:title" content="Pultec - Mantenimiento industrial en piloto automático">
+  <meta property="og:title" content="Pultec | Mantenimiento industrial en piloto automático">
   <meta property="og:description" content="Órdenes de trabajo automáticas, técnicos en el móvil y partes firmados. Todo tu mantenimiento en un sitio.">
   <meta property="og:image" content="assets/video/pultec.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -21,36 +22,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="preload" as="image" href="assets/app/inicio.webp" media="(min-width: 900px)">
   <script>/* Tema: el que traiga la app (?tema=oscuro|claro, se recuerda) o el guardado; claro por defecto. */ let t = null; const q = new URLSearchParams(location.search).get("tema"); if (q === "oscuro" || q === "claro") { t = q === "oscuro" ? "dark" : "light"; try { localStorage.setItem("pultec-tema", t); } catch (e) {} const u = new URL(location.href); u.searchParams.delete("tema"); history.replaceState(null, "", u); } else { try { t = localStorage.getItem("pultec-tema"); } catch (e) {} } document.documentElement.dataset.theme = t || "light"; if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("intro");</script>
-  <link rel="stylesheet" href="styles.css?v=15">
+  <link rel="stylesheet" href="styles.css?v=17">
 </head>
 <body>
-  <!-- Entrada: el pulpo aparece grande en el centro, saca los tentáculos y se va a la barra (main.js) -->
-  <div class="intro-pulpo" id="intro-pulpo" aria-hidden="true">
-    <svg viewBox="126 136 772 758" width="260" height="255">
-      <defs><linearGradient id="intro-g" x1="0" y1="160" x2="0" y2="870" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9C6CFF"/><stop offset="1" stop-color="#4A10C8"/></linearGradient></defs>
-      <g class="intro-pulpo__cuerpo">
-        <g fill="none" stroke="url(#intro-g)" stroke-width="78" stroke-linecap="round">
-          <path class="intro-t intro-t--i" pathLength="1" d="M352 452C300 500 230 500 205 450C185 405 215 365 255 380"/>
-          <path class="intro-t intro-t--i" pathLength="1" d="M400 545C330 600 240 590 190 625C140 662 160 725 210 715"/>
-          <path class="intro-t intro-t--i" pathLength="1" d="M465 575C455 660 385 700 370 770C358 830 415 860 445 820"/>
-          <path class="intro-t intro-t--d" pathLength="1" d="M672 452C724 500 794 500 819 450C839 405 809 365 769 380"/>
-          <path class="intro-t intro-t--d" pathLength="1" d="M624 545C694 600 784 590 834 625C884 662 864 725 814 715"/>
-          <path class="intro-t intro-t--d" pathLength="1" d="M559 575C569 660 639 700 654 770C666 830 609 860 579 820"/>
-        </g>
-        <g class="intro-pulpo__cabeza">
-          <path d="M512 160C628 160 708 245 708 360C708 450 655 505 605 570C575 598 449 598 419 570C369 505 316 450 316 360 316 245 396 160 512 160Z" fill="url(#intro-g)"/>
-          <g class="intro-pulpo__ojos" fill="#fff"><circle cx="452" cy="410" r="32"/><circle cx="572" cy="410" r="32"/></g>
-        </g>
-      </g>
-    </svg>
-  </div>
+  <!-- Entrada: el pulpo (icono mejorado) aparece en grande, parpadea y se va a la barra (assets/entrada-pulpo.js + main.js) -->
+  <div class="intro-pulpo" id="intro-pulpo" aria-hidden="true"></div>
   <a class="skip" href="#contenido">Saltar al contenido</a>
 
   <!-- ─────────── Barra ─────────── -->
   <header class="nav" id="nav">
     <div class="wrap nav__inner">
       <a class="brand" href="#" aria-label="Pultec, inicio">
-        <img src="assets/pultec.png" alt="" width="34" height="34">
+        <img src="assets/pultec-icono.svg" alt="" width="34" height="34">
         <span>Pultec</span>
       </a>
       <nav class="nav__links" aria-label="Principal">
@@ -148,7 +131,7 @@
             <li class="mess"><i class="mess__i mess__i--tel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></i><div><b>Llamada perdida del taller</b><small>«¿Quién va al compresor?»</small></div></li>
             <li class="mess"><i class="mess__i mess__i--note">!</i><div><b>Post-it: cambiar filtros</b><small>Pegado en el monitor</small></div></li>
           </ul>
-          <div class="flow__core"><img src="assets/pultec.png" alt="" width="64" height="64"><b>Pultec</b></div>
+          <div class="flow__core"><img src="assets/pultec-icono.svg" alt="" width="64" height="64"><b>Pultec</b></div>
           <ul class="flow__out">
             <li><div><b>Una sola fuente de verdad</b><small>Oficina y taller miran lo mismo</small></div></li>
             <li><div><b>Menos llamadas y mensajes</b><small>Todo pasa por un solo sitio</small></div></li>
@@ -455,7 +438,7 @@
 
   <footer class="foot">
     <div class="wrap foot__inner">
-      <span class="brand brand--foot"><img src="assets/pultec.png" alt="" width="28" height="28" loading="lazy">Pultec</span>
+      <span class="brand brand--foot"><img src="assets/pultec-icono.svg" alt="" width="28" height="28" loading="lazy">Pultec</span>
       <nav class="foot__links" aria-label="Pie">
         <a href="#como-funciona">Cómo funciona</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a>
       </nav>
@@ -464,6 +447,7 @@
   </footer>
 
 
-  <script src="main.js?v=20" defer></script>
+  <script src="assets/entrada-pulpo.js?v=3" defer></script>
+  <script src="main.js?v=23" defer></script>
 </body>
 </html>

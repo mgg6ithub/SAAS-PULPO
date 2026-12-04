@@ -2,6 +2,7 @@ import 'dart:js_interop';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 
 /// Descarga un archivo desde el navegador.
@@ -23,7 +24,8 @@ void irA(String url) => web.window.location.href = url;
 /// Avisa a la landing (pultec.io) de que hay sesión para que ponga «Ir a Pultec». Solo un 1, sin datos de la cuenta.
 void marcarSesion(bool hay) {
   if (!web.window.location.hostname.endsWith('pultec.io')) return;
-  web.document.cookie = 'pultec_sesion=1; Domain=.pultec.io; Path=/; SameSite=Lax; Secure; Max-Age=${hay ? 31536000 : 0}';
+  web.document.cookie =
+      'pultec_sesion=1; Domain=.pultec.io; Path=/; SameSite=Lax; Secure; Max-Age=${hay ? 31536000 : 0}';
 }
 
 /// Cambia el icono y el título de la pestaña (Pultec compila con el `web/` de Pultec).
@@ -61,3 +63,30 @@ Future<Uint8List?> reducirJpeg(Uint8List bytes, int lado, double calidad) async 
     return null;
   }
 }
+
+@JS('pulpoEntrada')
+external _PulpoEntrada _pulpoEntrada(web.HTMLElement contenedor);
+
+extension type _PulpoEntrada(JSObject _) implements JSObject {
+  external web.SVGSVGElement get svg;
+  external void dibujar(double t);
+}
+
+/// Pulpo de la entrada en HTML/SVG (`web/entrada-pulpo.js`, el mismo que la landing). Al montarse da a [alMontar] la
+/// función que lo dibuja en el instante t (ms). Los clics pasan a Flutter.
+Widget pulpoEntrada(void Function(void Function(double t) dibujar) alMontar) => HtmlElementView.fromTagName(
+  tagName: 'div',
+  onElementCreated: (el) {
+    final div = el as web.HTMLElement;
+    div.style
+      ..width = '100%'
+      ..height = '100%'
+      ..pointerEvents = 'none';
+    final p = _pulpoEntrada(div);
+    p.svg.style
+      ..width = '100%'
+      ..height = '100%'
+      ..overflow = 'visible';
+    alMontar((t) => p.dibujar(t));
+  },
+);

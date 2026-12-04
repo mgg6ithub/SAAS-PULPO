@@ -159,8 +159,8 @@ class _PorActivo extends StatelessWidget {
             children: [
               CifraGrafica('Hechas en el periodo', valor: r.hechas, serie: hechas),
               CifraGrafica('Pendientes', valor: r.pendientes),
-              CifraGrafica('Atrasadas', valor: r.atrasadas),
-              CifraGrafica('Incidencias', valor: r.incidencias.length, serie: incidencias),
+              CifraGrafica('Atrasadas', valor: r.atrasadas, icono: Icons.warning_amber_rounded, color: P.rojo),
+              CifraGrafica('Incidencias', valor: r.incidencias.length, serie: incidencias, icono: Icons.report_outlined, color: P.rojo),
               CifraGrafica('Con problema en el parte', valor: r.conProblema),
               CifraGrafica('Contador', texto: a == null ? '—' : contadorTexto(a).split(',').first),
             ],
@@ -179,6 +179,8 @@ class _PorActivo extends StatelessWidget {
             nota: 'Hechas en el periodo y pendientes ahora',
             child: Anillo(
               [('Hechas', r.hechas.toDouble()), ('Pendientes al día', (r.pendientes - r.atrasadas).toDouble()), ('Atrasadas', r.atrasadas.toDouble())],
+              colores: [P.verde, P.morado, P.rojo],
+              iconos: const [Icons.task_alt_rounded, Icons.schedule_rounded, Icons.warning_amber_rounded],
               centro: r.hechas + r.pendientes == 0 ? '—' : '${(100 * r.hechas / (r.hechas + r.pendientes)).round()} %',
               nota: 'hechas',
             ),
@@ -252,7 +254,15 @@ class _ParGraficas extends StatelessWidget {
   );
 }
 
-/// Fila de la tabla de mantenimientos del activo: nombre, cada cuánto, último, próximo y hechos en el periodo.
+/// Activo del mantenimiento para la tabla: la máquina y, si es de un componente, también el componente.
+String activoDePlan(PlanMantenimiento p) {
+  final a = store.activo(p.activoId);
+  if (a == null) return '—';
+  final r = raizDe(a.id);
+  return r == null || r.id == a.id ? a.titulo : '${r.titulo} › ${a.titulo}';
+}
+
+/// Fila de la tabla de mantenimientos del activo: nombre, activo, cada cuánto, último, próximo y hechos en el periodo.
 class _FilaPlan extends StatelessWidget {
   final PlanMantenimiento? p;
   final int hechos;
@@ -274,6 +284,7 @@ class _FilaPlan extends StatelessWidget {
       child: Row(
         children: [
           Expanded(flex: 3, child: t(cab ? 'Mantenimiento' : p.nombre, negrita: !cab)),
+          Expanded(flex: 3, child: t(cab ? 'Activo' : activoDePlan(p))),
           Expanded(flex: 2, child: t(cab ? 'Cada' : p.cada.replaceAll(' · ', ', '))),
           SizedBox(width: 110, child: t(cab ? 'Último' : p.ultimo == null ? '—' : fecha(p.ultimo!))),
           SizedBox(
@@ -306,7 +317,8 @@ ResumenActivo resumenActivo(Activo? a, DateTime desde) {
   final rama = a == null ? {for (final x in store.activos) x.id} : store.ramaDe(a.id);
   final ots = [...store.tareas, ...store.subtareas].where((t) => !t.esPlantilla && rama.contains(t.activoId)).toList();
   final realizadas = otsRealizadas().where((r) => rama.contains(r.$2.activoId) && !r.$1.isBefore(desde)).toList();
-  final planes = store.planes.where((p) => rama.contains(p.activoId)).toList()..sort((x, y) => x.nombre.compareTo(y.nombre));
+  final planes = store.planes.where((p) => rama.contains(p.activoId)).toList()
+    ..sort((x, y) => '${x.nombre} ${activoDePlan(x)}'.compareTo('${y.nombre} ${activoDePlan(y)}'));
   return (
     hechas: realizadas.length,
     pendientes: ots.where(otPendiente).length,
@@ -768,6 +780,8 @@ class _PorEquipo extends StatelessWidget {
           ],
           centro: '${todas.length}',
           nota: 'incidencias',
+          colores: [EstadoIncidencia.completada.color, EstadoIncidencia.abierta.color, P.textoSuave],
+          iconos: [EstadoIncidencia.completada.icono, EstadoIncidencia.abierta.icono, EstadoIncidencia.desestimada.icono],
         ),
       ),
     );

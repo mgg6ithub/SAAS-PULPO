@@ -148,20 +148,17 @@ const conTema = (url) => {
   }));
 })();
 
-// Entrada: el pulpo cae grande en el centro, saca los tentáculos, guiña y vuela a su sitio en la barra.
+// Entrada: el pulpo (icono mejorado) aparece en grande, parpadea y vuela a su sitio en la barra. El pulpo lo monta y dibuja assets/entrada-pulpo.js (el mismo que la app web).
 // Un clic, una tecla o la rueda la saltan. Sin movimiento reducido no se monta (html.intro lo pone el <head>).
 (() => {
   const root = document.documentElement;
   const capa = document.getElementById("intro-pulpo");
-  if (!capa || !root.classList.contains("intro")) return;
-  const svg = capa.querySelector("svg");
-  const cabeza = capa.querySelector(".intro-pulpo__cabeza");
-  const ojos = capa.querySelectorAll(".intro-pulpo__ojos circle");
-  const tentaculos = [...capa.querySelectorAll(".intro-t")];
+  if (!capa || !root.classList.contains("intro") || !window.pulpoEntrada) return;
+  const pulpo = window.pulpoEntrada(capa);
+  const svg = pulpo.svg;
   const destino = document.querySelector(".nav .brand img");
   const anims = [];
   const a = (el, kf, op) => { const x = el.animate(kf, { fill: "both", ...op }); anims.push(x); return x; };
-  const rebote = "cubic-bezier(.34,1.56,.64,1)";
   let fin = false;
 
   const terminar = () => {
@@ -174,79 +171,22 @@ const conTema = (url) => {
   const saltar = () => { anims.forEach((x) => x.finish()); terminar(); };
   ["click", "keydown", "wheel", "touchstart"].forEach((e) => addEventListener(e, saltar, { passive: true }));
 
-  // 1. La cabeza cae y rebota (estira y aplasta).
-  a(cabeza, [
-    { opacity: 0, transform: "translateY(-120px) scale(.6, .9)" },
-    { opacity: 1, transform: "translateY(0) scale(1.12, .86)", offset: 0.55 },
-    { transform: "translateY(-14px) scale(.95, 1.06)", offset: 0.8 },
-    { opacity: 1, transform: "none" },
-  ], { duration: 700, easing: "ease-out" });
-
-  // 2. Los tentáculos salen uno a uno, de dentro hacia fuera, alternando lados. Mientras salen se doblan
-  // como en el agua: cada punto gira sobre la base tanto más cuanto más cerca de la punta, con una onda
-  // que recorre el tentáculo de la base a la punta; se cierran hacia el cuerpo y se calman hasta su forma.
-  const orden = [0, 3, 1, 4, 2, 5];
-  // Cada tentáculo con su ritmo, fuerza y desfase, para que no hagan el mismo gesto a la vez.
-  const gestos = [
-    { f: 7.4, fase: 0.0, amp: 1.0, k: 4.2, cie: 1.0 },
-    { f: 9.0, fase: 2.3, amp: 0.65, k: 3.4, cie: 0.6 },
-    { f: 6.3, fase: 4.1, amp: 1.15, k: 5.0, cie: 0.85 },
-    { f: 8.2, fase: 1.2, amp: 0.8, k: 3.8, cie: 1.15 },
-    { f: 6.9, fase: 3.4, amp: 1.05, k: 4.6, cie: 0.7 },
-    { f: 8.7, fase: 5.2, amp: 0.7, k: 3.6, cie: 1.05 },
-  ];
+  // 1-2. Aparece y parpadea: fotograma a fotograma hasta el vuelo.
   const inicio = performance.now();
-  const ondas = orden.map((i, n) => {
-    const t = tentaculos[i];
-    const d0 = t.getAttribute("d");
-    const num = d0.match(/-?\d+(\.\d+)?/g).map(Number);
-    const pts = [];
-    for (let k = 0; k < num.length; k += 2) pts.push([num[k], num[k + 1]]);
-    let largo = 0;
-    const acum = pts.map((p, k) => (k ? (largo += Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1])) : 0));
-    const w = acum.map((x) => x / largo); // 0 en la base, 1 en la punta
-    const retraso = 450 + n * 90;
-    a(t, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, delay: retraso, easing: "cubic-bezier(.2,.8,.2,1)" });
-    return { t, d0, pts, w, retraso, lado: i < 3 ? -1 : 1, ...gestos[n] };
-  });
-  const suave = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-  const mover = (ahora) => {
+  const paso = (ahora) => {
     if (fin) return;
-    let vivo = false;
-    ondas.forEach(({ t, d0, pts, w, retraso, lado, f, fase, amp: fuerza, k: kOnda, cie }) => {
-      const ms = ahora - inicio - retraso;
-      const dur = 2000;
-      if (ms >= dur) { t.setAttribute("d", d0); return; }
-      vivo = true;
-      const s = Math.max(0, ms) / 1000;
-      const cierre = lado * -0.22 * cie * (1 - suave(ms / 1100)); // abiertos al salir, se cierran hacia el cuerpo
-      const amp = 0.12 * fuerza * suave(ms / 250) * (1 - suave((ms - 300) / (dur - 300))); // la onda sube rápido y se apaga
-      const [bx, by] = pts[0];
-      const q = pts.map(([x, y], k) => {
-        const ang = w[k] * (cierre + amp * Math.sin(s * f - w[k] * kOnda + fase));
-        const c = Math.cos(ang), sn = Math.sin(ang);
-        const dx = x - bx, dy = y - by;
-        return [(bx + dx * c - dy * sn).toFixed(1), (by + dx * sn + dy * c).toFixed(1)];
-      });
-      t.setAttribute("d", `M${q[0]}C${q[1]} ${q[2]} ${q[3]}C${q[4]} ${q[5]} ${q[6]}`);
-    });
-    if (vivo) requestAnimationFrame(mover);
+    const t = ahora - inicio;
+    pulpo.dibujar(Math.min(t, 1200));
+    if (t < 1200) requestAnimationFrame(paso);
   };
-  requestAnimationFrame(mover);
+  requestAnimationFrame(paso);
 
-  // 3. Parpadeo.
-  ojos.forEach((o) => a(o, [
-    { transform: "scaleY(1)" }, { transform: "scaleY(.1)", offset: 0.5 }, { transform: "scaleY(1)" },
-  ], { duration: 220, delay: 1450, easing: "ease-in-out" }));
-
-  // 4. Vuela a la barra (de su tamaño y posición al del logo de arriba) y la capa se desvanece.
+  // 3. Vuela a la barra (mismo SVG y mismo viewBox que el logo de arriba) y la capa se desvanece.
   setTimeout(() => {
     if (fin) return;
     const de = svg.getBoundingClientRect();
     const a2 = destino ? destino.getBoundingClientRect() : { left: 24, top: 20, width: 34, height: 34 };
-    // El PNG de la barra deja ~8 % de margen: se apunta a su zona útil.
-    const util = a2.width * 0.92;
-    const s = util / de.width;
+    const s = a2.width / de.width;
     const dx = a2.left + a2.width / 2 - (de.left + de.width / 2);
     const dy = a2.top + a2.height / 2 - (de.top + de.height / 2);
     a(svg, [
@@ -257,5 +197,5 @@ const conTema = (url) => {
     a(capa, [{ backgroundColor: getComputedStyle(capa).backgroundColor }, { backgroundColor: "transparent" }],
       { duration: 500, delay: 250, easing: "ease-out" }).finished.then(() => {}, () => {});
     setTimeout(terminar, 760);
-  }, 2050);
+  }, 1200);
 })();
