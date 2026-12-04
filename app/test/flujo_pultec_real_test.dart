@@ -277,9 +277,10 @@ void main() {
       expect(estados, containsAll(EstadoIncidencia.values), reason: 'incidencias en los cuatro estados');
       final conMedicion = store.planes.where((p) => p.conMedicion).toList();
       expect(conMedicion, isNotEmpty, reason: 'mantenimientos con medición');
-      final medidas = await informes.mediciones(conMedicion.first.id);
+      // De todos los mantenimientos con medición: el primero puede tener su primer parte en la última semana.
+      final medidas = [for (final p in conMedicion) ...await informes.mediciones(p.id)];
       expect(medidas, isNotEmpty, reason: 'mediciones subidas con sus partes');
-      expect(medidas.first.$1.isBefore(masDias(h, -7)), isTrue, reason: 'con la fecha del parte, no la de hoy');
+      expect(medidas.any((m) => m.$1.isBefore(masDias(h, -7))), isTrue, reason: 'con la fecha del parte, no la de hoy');
       final planta = store.hijosDe(null).firstWhere((a) => a.tag == 'PST-02');
       final r = resumenActivo(planta, masDias(h, -91));
       expect(r.hechas, greaterThan(10), reason: 'la planta tiene historial de OT hechas');
